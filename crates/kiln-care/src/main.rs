@@ -39,7 +39,7 @@ fn busy() -> bool {
             Command::new("pgrep")
                 .args(["-x", p])
                 .output()
-                .map_or(false, |o| o.status.success())
+                .is_ok_and(|o| o.status.success())
         })
 }
 
@@ -144,12 +144,7 @@ fn main() -> ExitCode {
                         c,
                         a.join(" ")
                     );
-                    if fix
-                        && !Command::new(c)
-                            .args(&a)
-                            .status()
-                            .map_or(false, |s| s.success())
-                    {
+                    if fix && !Command::new(c).args(&a).status().is_ok_and(|s| s.success()) {
                         eprintln!("failed: {c}");
                         return ExitCode::FAILURE;
                     }
