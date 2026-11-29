@@ -122,7 +122,12 @@ fn crash_marker() -> std::path::PathBuf {
 /// A crash marker younger than 10 minutes, with its text.
 fn recent_crash() -> Option<String> {
     let path = crash_marker();
-    let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().ok()?;
+    let age = std::fs::metadata(&path)
+        .ok()?
+        .modified()
+        .ok()?
+        .elapsed()
+        .ok()?;
     if age > Duration::from_secs(600) {
         return None;
     }
@@ -276,7 +281,11 @@ fn cmd_run(args: &[String]) -> ExitCode {
     install_signal_handlers();
 
     println!("glaze-session: session started (id {})", plan.session_id);
-    let compositor_name = if backend == "glaze" { "glaze-compositor" } else { "sway" };
+    let compositor_name = if backend == "glaze" {
+        "glaze-compositor"
+    } else {
+        "sway"
+    };
     while !shutdown_requested() && supervisor.any_running() {
         let events = supervisor.poll();
         let mut compositor_gone = false;
@@ -357,7 +366,10 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     for dir in glaze_common::paths::migrate_legacy_dirs() {
-        eprintln!("[glaze-session] migrated legacy FeDe settings into {}", dir.display());
+        eprintln!(
+            "[glaze-session] migrated legacy FeDe settings into {}",
+            dir.display()
+        );
     }
     match args[0].as_str() {
         "env" => cmd_env(&args[1..]),
