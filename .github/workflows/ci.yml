@@ -43,6 +43,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
+      - name: Install system dependencies (ubuntu-latest)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libudev-dev \
+            libseat-dev \
+            libinput-dev \
+            libgbm-dev \
+            libdrm-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libegl-dev \
+            libgl-dev
+
       - name: Format check
         run: cargo fmt --all -- --check
 
@@ -59,11 +75,22 @@ jobs:
         run: rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
 
       - name: Cross-target compile + lint (x86_64 + aarch64 Linux)
+        if: runner.os == 'Linux'
+        env:
+          PKG_CONFIG_ALLOW_CROSS: 1
         run: |
           cargo check --workspace --all-targets --target x86_64-unknown-linux-gnu
           cargo clippy --workspace --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
           cargo check --workspace --all-targets --target aarch64-unknown-linux-gnu
           cargo clippy --workspace --all-targets --target aarch64-unknown-linux-gnu -- -D warnings
+
+      - name: Cross-target compile + lint (Windows -> portable Linux targets)
+        if: runner.os == 'Windows'
+        run: |
+          cargo check --workspace --exclude glaze-compositor --all-targets --target x86_64-unknown-linux-gnu
+          cargo clippy --workspace --exclude glaze-compositor --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
+          cargo check --workspace --exclude glaze-compositor --all-targets --target aarch64-unknown-linux-gnu
+          cargo clippy --workspace --exclude glaze-compositor --all-targets --target aarch64-unknown-linux-gnu -- -D warnings
 
   fedora:
     name: fedora (x86_64, GTK4)
@@ -80,6 +107,10 @@ jobs:
             wayland-devel \
             wayland-protocols-devel \
             libxkbcommon-devel \
+            libdrm-devel \
+            mesa-libgbm-devel \
+            libinput-devel \
+            libseat-devel \
             mesa-libEGL-devel \
             mesa-libGL-devel \
             systemd-devel \

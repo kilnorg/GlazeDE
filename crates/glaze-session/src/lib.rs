@@ -695,7 +695,10 @@ mod tests {
         assert!(before.contains("wayland-1"));
         // Nothing recreated: times out.
         std::thread::sleep(Duration::from_millis(300));
-        assert_eq!(wait_for_new_socket(&dir, &before, Duration::from_millis(150), || false), None);
+        assert_eq!(
+            wait_for_new_socket(&dir, &before, Duration::from_millis(150), || false),
+            None
+        );
         let path = stale.clone();
         let t = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(100));
