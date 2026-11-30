@@ -19,6 +19,10 @@ pub struct SessionEnv {
     /// logind/systemd system tooling is present (`systemctl`/`loginctl` on
     /// `$PATH`). On Fedora this implies systemd is PID 1.
     pub has_logind: bool,
+    /// `systemctl` is on `$PATH`. Without it (OpenRC with elogind, e.g.
+    /// KediLinux) machine power goes through `loginctl`.
+    #[serde(default = "default_true")]
+    pub has_systemctl: bool,
     /// A `systemd --user` manager is running for this session
     /// (`$XDG_RUNTIME_DIR/systemd` exists).
     pub has_systemd_user: bool,
@@ -42,10 +46,17 @@ impl SessionEnv {
         SessionEnv {
             session_id,
             has_logind,
+            has_systemctl: has_logind,
             has_systemd_user,
             is_wayland,
             has_lock_screen,
         }
+    }
+
+    /// Same environment, with `systemctl` presence set explicitly.
+    pub fn with_systemctl(mut self, has_systemctl: bool) -> Self {
+        self.has_systemctl = has_systemctl;
+        self
     }
 
     /// An environment that claims nothing: every action will be reported as
@@ -90,6 +101,7 @@ impl SessionEnv {
         SessionEnv {
             session_id,
             has_logind,
+            has_systemctl,
             has_systemd_user,
             is_wayland,
             has_lock_screen,
@@ -107,6 +119,10 @@ impl Default for SessionEnv {
     fn default() -> Self {
         SessionEnv::unsupported()
     }
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Look up an executable name on `$PATH` (Unix only).

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Start the Glaze session from a display manager.
+# OpenRC systems such as KediLinux have no per-user session D-Bus (systemd
+# provides one elsewhere), and LightDM does not start one for Wayland
+# sessions. Without it portals, notifications and the tray do not work, so
+# start a session bus for the lifetime of the session when none exists.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- glaze-session run --backend glaze
+fi
+exec glaze-session run --backend glaze

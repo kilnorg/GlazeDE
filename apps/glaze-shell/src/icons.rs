@@ -174,6 +174,14 @@ pub fn brand_symbol(brand: &Brand, size: i32, dark: bool) -> Option<gtk4::Widget
         Logo::Kiln => kiln_symbol(size, dark),
         Logo::Glaze => glaze_symbol(size, dark),
         Logo::File(p) => file_logo(p, size).or_else(|| glaze_symbol(size, dark)),
+        // Lockups with the name are too wide for a header: use the mark-only
+        // image when the distro has one, else the Glaze symbol.
+        Logo::Distro(a) => [a.pick(dark), a.pick(!dark)]
+            .into_iter()
+            .flatten()
+            .find(|i| !i.has_name)
+            .and_then(|i| file_logo(&i.path, size))
+            .or_else(|| glaze_symbol(size, dark)),
     }
 }
 
@@ -207,7 +215,7 @@ pub fn start_icon(brand: &Brand, size: i32, color: Color, stroke: f64) -> gtk4::
     match &brand.logo {
         Logo::Kiln => dots(),
         Logo::File(p) => file_logo(p, size).unwrap_or_else(dots),
-        Logo::Glaze => {
+        Logo::Glaze | Logo::Distro(_) => {
             if let Some(w) = brand.os_icon.as_deref().and_then(|n| theme_icon(n, size)) {
                 return w;
             }

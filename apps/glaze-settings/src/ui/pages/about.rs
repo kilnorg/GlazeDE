@@ -81,6 +81,18 @@ pub fn build(app: &App) -> gtk::Widget {
             Ok(t) => pic.set_paintable(Some(&t)),
             Err(_) => set_symbol(&pic, dark),
         },
+        // The distro's own artwork; a lockup already carries the name.
+        Logo::Distro(a) => match a.pick(dark).and_then(|i| {
+            gdk::Texture::from_filename(&i.path)
+                .ok()
+                .map(|t| (t, i.has_name))
+        }) {
+            Some((t, has_name)) => {
+                pic.set_paintable(Some(&t));
+                show_name = !has_name;
+            }
+            None => set_symbol(&pic, dark),
+        },
     }
     pic.set_can_shrink(true);
     pic.set_content_fit(gtk::ContentFit::Contain);
@@ -90,7 +102,7 @@ pub fn build(app: &App) -> gtk::Widget {
     pic.set_margin_end(40);
     pic.set_alternative_text(Some(&brand.name));
     hero.append(&pic);
-    if show_name || brand.name != "Kiln GNU/Linux" {
+    if show_name {
         let name = gtk::Label::new(Some(&brand.name));
         name.add_css_class("fs-card-title");
         name.set_wrap(true);
@@ -107,7 +119,7 @@ pub fn build(app: &App) -> gtk::Widget {
     let brd = Card::new(
         "Branding",
         Some(
-            "Auto follows /etc/os-release: Kiln artwork on Kiln, the neutral Glaze mark elsewhere.",
+            "Auto follows /etc/os-release: Kiln artwork on Kiln, the distribution's own logo where Glaze finds it (/usr/share/glaze/branding/<ID>/), the neutral Glaze mark elsewhere.",
         ),
     );
     let (r, _) = widgets::entry(
