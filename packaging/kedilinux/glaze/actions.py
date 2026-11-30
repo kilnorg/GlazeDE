@@ -44,7 +44,14 @@ def install():
     pisitools.insinto("/usr/share/applications", "packaging/kedilinux/glaze/files/glaze-settings.desktop", "org.glaze.Settings.desktop")
 
     pisitools.insinto("/usr/share/glaze", "themes")
-    pisitools.insinto("/usr/share/glaze", "assets")
+    # Icons and textures stay under assets/; wallpapers go where Glaze looks
+    # for them (glaze_common::wallpaper::search_dirs): /usr/share/glaze/wallpapers.
+    pisitools.insinto("/usr/share/glaze/assets", "assets/icons")
+    pisitools.insinto("/usr/share/glaze/assets", "assets/textures")
+    pisitools.insinto("/usr/share/glaze", "assets/wallpapers")
+    # Design-time files, not wallpapers.
+    pisitools.removeDir("/usr/share/glaze/wallpapers/tools")
+    pisitools.remove("/usr/share/glaze/wallpapers/contact-sheet*.png")
     # Kedi logo lockups (binary archives land next to WorkDir): Glaze looks in
     # /usr/share/glaze/branding/<os-release ID>/ for lockup-light/-dark.
     pisitools.insinto("/usr/share/glaze/branding/kedi", "../kedi-logo-black.png", "lockup-light.png")
