@@ -110,7 +110,7 @@ has been used as a proxy for progress. The overhaul should measure progress by
 3. **Motion** (open/close/minimize/overview) with reduced-motion support.
 4. **Touch**: edge-swipe gestures, rotation, on-screen keyboard protocols.
 5. **Must run on llvmpipe** in the VM, since there is no GPU acceleration.
-6. Rust, licence compatible with MIT/Apache, agent-maintainable.
+6. Rust, licence compatible with MIT, agent-maintainable.
 
 ### 2.2 Options
 
@@ -118,7 +118,7 @@ has been used as a proxy for progress. The overhaul should measure progress by
 |---|---|---|---|
 | **A. Keep Sway** (configure floating, own config, hide bar) | Low. No themeable title bars beyond colours and border width, no rounded or paper frames, no animations, no touchscreen edge gestures (`bindgesture` is touchpad-only [unverified]). | Very low | Fine as a **dev fallback and test host**, not as the product. |
 | **B. Switch to labwc** (stacking, Openbox-style, in Debian 0.8.3 [vm]) | Medium. Stacking matches Win2K, and Openbox-style themes can colour title bars. Animations and gestures are out of reach without patching C. | Low | Fastest path to "looks like a desktop". The ceiling is low, and it is not Rust. |
-| **C. Fork niri or cosmic-comp** (Rust/Smithay) | Medium. Mature and fast, but niri's scrolling-tiling paradigm and cosmic's protocol stack fight the Win2K model. Both are GPL-3.0 [unverified], which would force Glaze off MIT/Apache. niri is not packaged in Debian 13 [vm]. | Medium entry, high divergence cost | Better used as **read-only reference code** than forked. |
+| **C. Fork niri or cosmic-comp** (Rust/Smithay) | Medium. Mature and fast, but niri's scrolling-tiling paradigm and cosmic's protocol stack fight the Win2K model. Both are GPL-3.0 [unverified], which would require a different licence for the combined work. niri is not packaged in Debian 13 [vm]. | Medium entry, high divergence cost | Better used as **read-only reference code** than forked. |
 | **D. Real Smithay compositor (`glaze-compositor`)**, built on the structure of Smithay's MIT-licensed `anvil` example | High. Glaze owns frames, motion, gestures and touch. Smithay ships the winit, udev/DRM/GBM, libinput, libseat, GLES and pixman pieces needed [unverified for 0.7 feature names; check at M3]. | High: the largest single workstream | The existing crate already has protocol handlers and the policy bridge. It needs backends, rendering, a `Space`/stacking model, input routing and SSD drawing. |
 
 ### 2.3 Recommendation: **D, staged, with Sway kept as fallback**
@@ -402,8 +402,7 @@ outputs are kept side by side, not overwritten, until then.
   2560×1440 and 1080×2340 (mobile). The shell uses cover-crop for anything
   else. Render with the `resvg` crate (or the Debian `resvg` 0.45 binary
   [vm]) plus the grain pass, at build or install time. SVG stays the source.
-- Licence: the repo's MIT OR Apache-2.0 (as the current manifest says [src]),
-  or CC0 if the user prefers.
+- Licence: MIT.
 - Done-check (M1):
   - a contact sheet PNG of all sets × schemes × orientations × seeds;
   - a test that every manifest entry exists and its seed reproduces the file

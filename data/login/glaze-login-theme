@@ -1,0 +1,13 @@
+#!/bin/sh
+# Switch the LightDM GTK greeter between the distribution's look and Glaze's.
+# Run as root (Settings uses pkexec). Usage: glaze-login-theme glaze|default
+set -eu
+target=/etc/xdg/lightdm/lightdm-gtk-greeter.conf.d/90-glaze.conf
+case "${1:-}" in
+glaze) install -D -m 0644 /usr/share/glaze/login/greeter.conf "$target" ;;
+default) rm -f "$target" ;;
+*)
+    echo "usage: glaze-login-theme glaze|default" >&2
+    exit 2
+    ;;
+esac

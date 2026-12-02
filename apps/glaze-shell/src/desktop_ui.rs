@@ -119,7 +119,10 @@ pub fn set_wallpaper_dim(dim: f64) {
         let css = if dim <= 0.0 {
             String::new()
         } else {
-            format!(".glaze-wallpaper-pic {{ filter: brightness({:.3}); }}", 1.0 - dim)
+            format!(
+                ".glaze-wallpaper-pic {{ filter: brightness({:.3}); }}",
+                1.0 - dim
+            )
         };
         p.load_from_string(&css);
     });

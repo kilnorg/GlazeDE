@@ -390,11 +390,11 @@ const DEFAULT_PIN_CATEGORIES: &[(&str, &[&str])] = &[
     ),
     (
         "FileManager",
-        &["thunar", "org.gnome.Nautilus", "pcmanfm", "nemo"],
+        &["org.kiln.Files", "thunar", "org.gnome.Nautilus", "pcmanfm", "nemo"],
     ),
     (
         "TerminalEmulator",
-        &["foot", "org.gnome.Console", "kitty", "alacritty"],
+        &["org.kiln.Terminal", "foot", "org.gnome.Console", "kitty", "alacritty"],
     ),
     ("Settings", &["glaze-settings"]),
 ];
@@ -677,6 +677,12 @@ mod tests {
                 "foot",
                 "glaze-settings"
             ]
+        );
+        with_settings.push(app("org.kiln.Files", "Kiln Files", &["FileManager"]));
+        with_settings.push(app("org.kiln.Terminal", "Kiln Terminal", &["TerminalEmulator"]));
+        assert_eq!(
+            effective_pins(&[], true, &with_settings),
+            vec!["firefox-esr", "org.kiln.Files", "org.kiln.Terminal", "glaze-settings"]
         );
         assert!(effective_pins(&[], false, &apps).is_empty());
         let user = vec!["vim".to_string(), "vim".to_string(), " ".to_string()];

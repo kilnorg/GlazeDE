@@ -21,7 +21,7 @@ Name:           glaze
 Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Glaze Desktop — a native Fedora Wayland desktop environment
-License:        MIT OR Apache-2.0
+License:        MIT
 URL:            https://example.invalid/glaze
 # `Source0` is the release tarball; during local development the tree is used.
 Source0:        %{name}-%{version}.tar.gz
@@ -114,7 +114,7 @@ install -Dpm0644 packaging/fedora/README.md \
     /usr/bin/update-desktop-database -q %{_datadir}/applications &>/dev/null || :
 
 %files
-%license LICENSE-MIT LICENSE-APACHE
+%license LICENSE-MIT vendor/smithay/LICENSE.txt
 %doc README.md docs/
 %{_bindir}/glaze-session
 %{_bindir}/glaze-service

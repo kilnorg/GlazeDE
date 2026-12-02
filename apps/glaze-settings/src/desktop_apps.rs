@@ -180,13 +180,6 @@ pub fn candidates<'a>(apps: &'a [App], role: &Role) -> Vec<&'a App> {
     v
 }
 
-/// Terminal emulators among the installed apps.
-pub fn terminals(apps: &[App]) -> Vec<&App> {
-    apps.iter()
-        .filter(|a| a.categories.iter().any(|c| c == "TerminalEmulator"))
-        .collect()
-}
-
 /// A `mimeapps.list` document kept as lines so unrelated content survives.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MimeApps {
@@ -427,7 +420,6 @@ mod tests {
         assert!(apps.iter().any(|a| a.id == "kde-browser.desktop"));
         let b = candidates(&apps, &ROLES[0]);
         assert_eq!(b.len(), 1);
-        assert_eq!(terminals(&apps).len(), 1);
     }
 
     #[test]

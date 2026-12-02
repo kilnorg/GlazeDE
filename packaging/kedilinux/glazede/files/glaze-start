@@ -1,0 +1,17 @@
+#!/bin/sh
+# Start the Glaze session from a display manager.
+# OpenRC systems such as KediLinux have no per-user session D-Bus (systemd
+# provides one elsewhere), and LightDM does not start one for Wayland
+# sessions. Without it portals, notifications and the tray do not work, so
+# start a session bus for the lifetime of the session when none exists.
+glaze_profile=/usr/share/glaze/dconf/profile
+if [ -z "${DCONF_PROFILE:-}" ] && [ ! -e /etc/dconf/profile/user ] &&
+    [ -r "$glaze_profile" ] && [ -r /usr/share/glaze/dconf/defaults.db ]; then
+    export DCONF_PROFILE="$glaze_profile"
+fi
+# The portal must start on a bus that inherits these Glaze defaults.
+if { [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ "${DCONF_PROFILE:-}" = "$glaze_profile" ]; } &&
+    command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- glaze-session run --backend glaze
+fi
+exec glaze-session run --backend glaze

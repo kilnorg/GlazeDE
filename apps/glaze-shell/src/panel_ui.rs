@@ -79,7 +79,7 @@ pub struct Panel {
     pub connector: String,
     position: PanelPosition,
     pins: Vec<(String, gtk4::Button)>,
-    tasks: Option<TaskStrip>,
+    tasks: Option<Rc<TaskStrip>>,
     toggle: Option<LayoutToggle>,
     tray: Option<Tray>,
 }
@@ -148,7 +148,7 @@ impl Panel {
 pub struct PanelParts {
     /// Pinned launchers by app id (running indicator).
     pins: Vec<(String, gtk4::Button)>,
-    tasks: Option<TaskStrip>,
+    tasks: Option<Rc<TaskStrip>>,
     toggle: Option<LayoutToggle>,
     tray: Option<Tray>,
 }
@@ -173,7 +173,11 @@ impl PanelParts {
 }
 
 /// Build the taskbar content for `pcfg` (the panel config for this output).
-pub fn build(ctx: &Ctx, pcfg: &PanelConfig) -> (gtk4::Widget, PanelParts) {
+pub fn build(
+    ctx: &Ctx,
+    pcfg: &PanelConfig,
+    monitor: Option<&gdk::Monitor>,
+) -> (gtk4::Widget, PanelParts) {
     let m = &ctx.tokens.metrics;
     let vertical = pcfg.position.is_vertical();
     let orient = if vertical {
@@ -256,6 +260,7 @@ pub fn build(ctx: &Ctx, pcfg: &PanelConfig) -> (gtk4::Widget, PanelParts) {
         match section {
             PanelSection::Start => {
                 let b = start_button(ctx, pcfg, vertical);
+                let open_search = launcher::attach(&b, ctx, pcfg.position, monitor);
                 if vertical {
                     b.set_margin_top(pad + 2);
                     b.set_halign(gtk4::Align::Center);
@@ -269,15 +274,11 @@ pub fn build(ctx: &Ctx, pcfg: &PanelConfig) -> (gtk4::Widget, PanelParts) {
                 let bar = pcfg.style == glaze_common::config::PanelStyle::ClassicBar;
                 if bar && pcfg.show_search && !vertical {
                     let sb = bar_icon_button(ctx, "search", Glyph::Search, "Search apps");
-                    let start = b.clone();
-                    sb.connect_clicked(move |_| {
-                        // Opens Start; typing goes straight to its search.
-                        start.emit_clicked();
-                    });
+                    sb.connect_clicked(move |_| open_search());
                     row.append(&sb);
                 }
                 if bar && pcfg.show_task_view && !vertical {
-                    let tv = bar_icon_button(ctx, "layout-float", Glyph::Float, "Task view");
+                    let tv = bar_icon_button(ctx, "task-view", Glyph::TaskView, "Task view");
                     let c2 = ctx.clone();
                     tv.connect_clicked(move |btn| task_view(btn, &c2));
                     row.append(&tv);
@@ -435,13 +436,12 @@ fn start_button(ctx: &Ctx, pcfg: &PanelConfig, vertical: bool) -> gtk4::Button {
     let button = gtk4::Button::new();
     button.add_css_class("glaze-start-button");
     button.set_valign(gtk4::Align::Center);
-    button.set_tooltip_text(Some("Start"));
-    button.update_property(&[gtk4::accessible::Property::Label("Start")]);
+    button.set_tooltip_text(Some("Launcher"));
+    button.update_property(&[gtk4::accessible::Property::Label("Launcher")]);
     if pcfg.style == glaze_common::config::PanelStyle::ClassicBar {
         // Classic bar: icon only, full height.
         button.set_valign(gtk4::Align::Fill);
         button.set_child(Some(&start_mark(ctx, 20)));
-        launcher::attach(&button, ctx, pcfg.position);
         return button;
     }
     let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
@@ -465,7 +465,6 @@ fn start_button(ctx: &Ctx, pcfg: &PanelConfig, vertical: bool) -> gtk4::Button {
         inner.append(&label);
     }
     button.set_child(Some(&inner));
-    launcher::attach(&button, ctx, pcfg.position);
     button
 }
 
@@ -529,10 +528,20 @@ pub fn app_icon(ctx: &Ctx, app_id: &str, app: Option<&AppEntry>) -> gtk4::Widget
 }
 
 pub fn app_icon_sized(ctx: &Ctx, app_id: &str, app: Option<&AppEntry>, px: i32) -> gtk4::Widget {
+    app_icon_tinted(ctx, app_id, app, px, ctx.ink())
+}
+
+pub fn app_icon_tinted(
+    ctx: &Ctx,
+    app_id: &str,
+    app: Option<&AppEntry>,
+    px: i32,
+    ink: Color,
+) -> gtk4::Widget {
     let cats = app.map(|a| a.categories.clone()).unwrap_or_default();
     if ctx.cfg.appearance.icon_style == IconStyle::Ink {
         if let Some(name) = icons::app_icon_name(app_id, &cats) {
-            return icons::icon(name, icons::fallback_for(name), px, ctx.ink(), ctx.stroke());
+            return icons::icon(name, icons::fallback_for(name), px, ink, ctx.stroke());
         }
     }
     if let Some(icon) = app.and_then(|a| a.icon.clone()) {
@@ -547,7 +556,7 @@ pub fn app_icon_sized(ctx: &Ctx, app_id: &str, app: Option<&AppEntry>, px: i32) 
             return img.upcast();
         }
     }
-    icons::icon("window-restore", Glyph::Window, px, ctx.ink(), ctx.stroke())
+    icons::icon("window-restore", Glyph::Window, px, ink, ctx.stroke())
 }
 
 /// Snap/maximise window `id` with `glaze-snap` (same work-area logic as the
@@ -638,7 +647,7 @@ struct TaskStrip {
 }
 
 impl TaskStrip {
-    fn new(ctx: &Ctx, pcfg: &PanelConfig, vertical: bool) -> Self {
+    fn new(ctx: &Ctx, pcfg: &PanelConfig, vertical: bool) -> Rc<Self> {
         let m = &ctx.tokens.metrics;
         let root = gtk4::Overlay::new();
         root.add_css_class("glaze-task-area");
@@ -686,7 +695,7 @@ impl TaskStrip {
         menu.set_parent(&root);
         menu.set_position(popover_position(pcfg.position));
 
-        let strip = TaskStrip {
+        let strip = Rc::new(TaskStrip {
             root,
             fixed,
             slots: Rc::new(RefCell::new(HashMap::new())),
@@ -722,10 +731,11 @@ impl TaskStrip {
             } else {
                 m.control_height
             },
-        };
+        });
         {
-            let s = strip.clone();
+            let s = Rc::downgrade(&strip);
             base.connect_resize(move |_, w, h| {
+                let Some(s) = s.upgrade() else { return };
                 let avail = if s.vertical { h - 12 } else { w - 16 };
                 if s.available.get() != avail {
                     s.available.set(avail);
@@ -735,11 +745,19 @@ impl TaskStrip {
             });
         }
         {
-            let s = strip.clone();
+            let s = Rc::downgrade(&strip);
             let motion = gtk4::EventControllerMotion::new();
-            motion.connect_enter(move |_, _, _| s.cancel_card_timer());
-            let s = strip.clone();
-            motion.connect_leave(move |_| s.schedule_card_hide());
+            motion.connect_enter(move |_, _, _| {
+                if let Some(s) = s.upgrade() {
+                    s.cancel_card_timer();
+                }
+            });
+            let s = Rc::downgrade(&strip);
+            motion.connect_leave(move |_| {
+                if let Some(s) = s.upgrade() {
+                    s.schedule_card_hide();
+                }
+            });
             strip.card.add_controller(motion);
         }
         strip
@@ -804,7 +822,7 @@ impl TaskStrip {
         }
     }
 
-    fn update(&self, windows: &[WindowInfo]) {
+    fn update(self: &Rc<Self>, windows: &[WindowInfo]) {
         *self.windows.borrow_mut() = windows.to_vec();
         // One button per app: pinned launchers and their running windows
         // are the same button (Windows 10 taskbar).
@@ -967,7 +985,7 @@ impl TaskStrip {
             .set_size_request(slot.ul_w.get().round().max(0.0) as i32, -1);
     }
 
-    fn make_slot(&self, b: &TaskButton) -> Rc<Slot> {
+    fn make_slot(self: &Rc<Self>, b: &TaskButton) -> Rc<Slot> {
         let button = gtk4::Button::new();
         button.add_css_class("glaze-task-button");
         button.set_focus_on_click(false);
@@ -1018,9 +1036,12 @@ impl TaskStrip {
         self.refresh_slot(&slot, b);
 
         {
-            let s = self.clone();
-            let slot = slot.clone();
+            let s = Rc::downgrade(self);
+            let slot = Rc::downgrade(&slot);
             button.connect_clicked(move |_| {
+                let (Some(s), Some(slot)) = (s.upgrade(), slot.upgrade()) else {
+                    return;
+                };
                 let model = slot.model.borrow().clone();
                 if model.is_group() {
                     // Windows 2000/XP grouping: a group button opens its
@@ -1033,11 +1054,14 @@ impl TaskStrip {
             });
         }
         {
-            let s = self.clone();
-            let slot = slot.clone();
+            let s = Rc::downgrade(self);
+            let slot = Rc::downgrade(&slot);
             let g = gtk4::GestureClick::new();
             g.set_button(2);
             g.connect_released(move |_, _, _, _| {
+                let (Some(s), Some(slot)) = (s.upgrade(), slot.upgrade()) else {
+                    return;
+                };
                 let id = slot.model.borrow().app_id.clone();
                 match bar::find_app(&id, s.ctx.registry.apps()) {
                     Some(app) => launch(app),
@@ -1049,23 +1073,34 @@ impl TaskStrip {
             button.add_controller(g);
         }
         {
-            let s = self.clone();
-            let slot = slot.clone();
+            let s = Rc::downgrade(self);
+            let slot = Rc::downgrade(&slot);
             let g = gtk4::GestureClick::new();
             g.set_button(3);
             g.connect_released(move |_, _, _, _| {
+                let (Some(s), Some(slot)) = (s.upgrade(), slot.upgrade()) else {
+                    return;
+                };
                 s.hide_card_now();
                 s.context_menu(&slot);
             });
             button.add_controller(g);
         }
         {
-            let s = self.clone();
-            let slot2 = slot.clone();
+            let s = Rc::downgrade(self);
+            let slot = Rc::downgrade(&slot);
             let motion = gtk4::EventControllerMotion::new();
-            motion.connect_enter(move |_, _, _| s.schedule_card(&slot2));
-            let s = self.clone();
-            motion.connect_leave(move |_| s.schedule_card_hide());
+            motion.connect_enter(move |_, _, _| {
+                if let (Some(s), Some(slot)) = (s.upgrade(), slot.upgrade()) {
+                    s.schedule_card(&slot);
+                }
+            });
+            let s = Rc::downgrade(self);
+            motion.connect_leave(move |_| {
+                if let Some(s) = s.upgrade() {
+                    s.schedule_card_hide();
+                }
+            });
             button.add_controller(motion);
         }
         slot

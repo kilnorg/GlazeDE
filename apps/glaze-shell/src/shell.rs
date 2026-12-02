@@ -426,7 +426,7 @@ impl Shell {
                 continue;
             }
             let pcfg = ctx.cfg.panel.for_monitor(&connector);
-            let (content, parts) = panel_ui::build(&ctx, &pcfg);
+            let (content, parts) = panel_ui::build(&ctx, &pcfg, monitor.as_ref());
             let window = self.create_panel_window(&ctx, &pcfg, monitor.as_ref(), &content);
             let panel = parts.into_panel(window, connector.clone(), pcfg.position);
             if let Some(ws) = self.windows.borrow().as_ref() {
@@ -617,7 +617,7 @@ impl Shell {
         if let Some(c) = self.controls.borrow_mut().take() {
             c.destroy();
         }
-        crate::catcher::destroy();
+        crate::catcher::release();
     }
 
     /// Compare the taskbar's window list with the compositor's; apply and

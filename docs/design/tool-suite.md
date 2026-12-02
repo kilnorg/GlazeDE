@@ -398,7 +398,7 @@ First-run guide and permanent "first steps" page (Mint Welcome equivalent), with
 
 ### 7.2 Behaviour
 
-- Autostart once: `/etc/xdg/autostart/org.kiln.Welcome.desktop` with `OnlyShowIn=Glaze;` and an exec guard `kiln-welcome --first-run` that exits if `~/.local/state/kiln/welcome.done` exists. Also reachable from Start menu and Update Manager menu. "Show at startup" toggle.
+- Autostart once: `/etc/xdg/autostart/org.kiln.Welcome.desktop` with `OnlyShowIn=Glaze;` and an exec guard `kiln-welcome --first-run` that exits if `~/.local/state/kiln/welcome.done` exists. Also reachable from Launcher and Update Manager menu. "Show at startup" toggle.
 - Wizard pages (Wizard widget): 1 Welcome and language/keyboard (reuses locale settings of glaze-settings if present), 2 Look (light/dark, Clay vs Classic, accent), 3 Windows switcher checklist, 4 Safety (snapshots and updates: enable automatic snapshots, choose update channel, check drivers), 5 Apps (go to Software, install Flathub essentials), 6 Done.
 - Adaptive: on phone (TilesDE, compact width) only pages 1, 2 and 4 appear; desktop-only items hide.
 
@@ -409,7 +409,7 @@ Each row is a toggle or choice bound to an existing glaze-settings catalog entry
 | Row | Maps to | Default |
 |---|---|---|
 | Taskbar at the bottom with Start on the left | taskbar page | on |
-| Windows-key opens Start menu; Win+E Files, Win+D desktop, Win+L lock, Win+Left/Right snap, Win+Tab overview | keys.rs bindings | on |
+| Windows-key opens Launcher; Win+E Files, Win+D desktop, Win+L lock, Win+Left/Right snap, Win+Tab overview | keys.rs bindings | on |
 | Alt+Tab switches windows, Alt+F4 closes | keys.rs | on |
 | Show file extensions and hidden-file toggle in Files | Kiln Files gsettings/xfconf | on |
 | Natural scrolling off for mouse, on for touchpad (user choice) | input page | ask |
@@ -419,7 +419,7 @@ Each row is a toggle or choice bound to an existing glaze-settings catalog entry
 | Default apps: browser, mail, media (shows `org.kiln.*`) | defaultapps page | review |
 | Sound, Wi-Fi, Bluetooth tray icons visible | taskbar tray | on |
 | Firewall on (ufw, `FirewallSet`) | helper | on |
-| Keep recently used files in Start menu | startmenu page | on |
+| Keep recently used files in Launcher | startmenu page | on |
 | "Where is...?" glossary: Control Panel = Settings, Task Manager = Kiln Monitor (Ctrl+Shift+Esc), Device Manager = Driver Manager, Windows Update = Update Manager, System Restore = Backup > Snapshots, Programs and Features = Software | static card with launch buttons | n/a |
 
 The glossary is the cheapest, highest-value piece. Item list lives in `data/welcome-checklist.toml` so it can be tuned without code.

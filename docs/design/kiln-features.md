@@ -114,10 +114,10 @@ that teaches by showing the real UI, plus rotating tips.
 | Piece | Detail |
 |---|---|
 | Tour overlay | Glaze shell layer-shell overlay dims screen and highlights Start, taskbar, tray, search; 5 stops, skippable, keyboard operable. Implemented as a `glaze-shell` mode driven by `/usr/share/kiln-welcome/tour.toml` (stop id, widget accessible name, text per locale). Uses `glaze-a11y` roles to find widgets, no pixel coordinates. |
-| Where-is-X search | Start menu search recognises Windows names ("Control Panel", "Task Manager", "Device Manager", "Registry") and offers the Kiln tool; data `data/windows-names.toml`, shared with the cheat sheet in windows-switcher 14. |
+| Where-is-X search | Launcher search recognises Windows names ("Control Panel", "Task Manager", "Device Manager", "Registry") and offers the Kiln tool; data `data/windows-names.toml`, shared with the cheat sheet in windows-switcher 14. |
 | Tips | One tip per day in Welcome and the lock screen (off by default on lock screen); 60 tips, translatable; file `tips.toml`. |
 | Phone | Tour has 3 gesture stops (swipe up, notification shade, dock hint). |
-| Reopen | Start menu "Take the tour", Settings > About. |
+| Reopen | Launcher "Take the tour", Settings > About. |
 
 Effort S-M. Risk L. Pri P1.
 
@@ -223,7 +223,7 @@ adds a thin, deterministic layer.
 | Thermals | `thermald` on Intel (Recommends, only enabled when DMI vendor matches known-good list), `lm-sensors`, `fancontrol` not default | Glaze "Fan and temperature" row in Reports; no fan control UI at launch |
 | Charge limit | `kiln-power charge-limit 80` writes `/sys/class/power_supply/BAT0/charge_control_end_threshold` (ThinkPad, ASUS, Framework, Dell via `cros_ec`/`dell-smm` where present); persisted by `kiln-charge-limit.service` | Welcome toggle "Protect battery (80 %)". Windows OEM apps have this; Mint lacks a GUI. |
 | Lid/suspend | `logind.conf.d/10-kiln.conf`: lid close suspend on battery, ignore when docked (`HandleLidSwitchDocked=ignore`); `suspend-then-hibernate` after 30 min when swap is large enough (F17) | |
-| Nvidia hybrid | `nvidia-powerd` for dynamic boost, `NVreg_DynamicPowerManagement=0x02` on Turing+ (written by udev helper, per drivers.md 3.4) | `switcherooctl` "Run with discrete GPU" in Files/Start menu context |
+| Nvidia hybrid | `nvidia-powerd` for dynamic boost, `NVreg_DynamicPowerManagement=0x02` on Turing+ (written by udev helper, per drivers.md 3.4) | `switcherooctl` "Run with discrete GPU" in Files/Launcher context |
 | Measure | `kiln-power report` runs `powertop --csv` 20 s and `upower` stats, shows top 5 wakeups in Reports | no `powertop --auto-tune` (it breaks USB input); we apply our own rules |
 
 Why not TLP: TLP gives more knobs but needs its own UI and conflicts with PPD; Windows
@@ -337,7 +337,7 @@ advice; owner should have a lawyer review before 1.0.
 | L5 | Non-free firmware/drivers | `non-free-firmware` shipped by Debian on installer since 12; Nvidia proprietary redistribution licence read (KILN-PLAN open item 4); put `NOTICE` file and EULA page in Driver Manager before install (planned partly in drivers 13). | |
 | L6 | Fonts | Inter (OFL), Noto (OFL), Liberation (OFL); no Microsoft fonts (`ttf-mscorefonts-installer` downloads, user-run, not shipped); Carlito/Caladea (OFL) metric compatible (planned). | |
 | L7 | Third-party names | Steam, Windows, Mint, Ubuntu, Microsoft, Office: never in package names or product copy except factual comparison ("opens .docx"); Welcome cheat sheet use "Windows" factually. | copy review |
-| L8 | Licence inventory | Generate SBOM per ISO: `syft` on the rootfs -> `kiln-<ver>.spdx.json`; `reuse lint` for Kiln repos; ship `THIRD-PARTY.md`. Glaze is MIT/Apache; check Smithay (MIT), GTK (LGPL), Qt (LGPL/GPL for TilesDE; dynamic link). | CI job `sbom.yml` |
+| L8 | Licence inventory | Generate SBOM per ISO: `syft` on the rootfs -> `kiln-<ver>.spdx.json`; `reuse lint` for Kiln repos; ship `THIRD-PARTY.md`. Glaze uses MIT; check Smithay (MIT), GTK (LGPL), Qt (LGPL/GPL for TilesDE; dynamic link). | CI job `sbom.yml` |
 | L9 | Source offer | GPL source: Debian sources reachable via `deb-src` lines; Kiln rebuilds publish `.dsc` and sources in aptly (planned) and the ISO carries `/source-offer.txt` pointing to both. | |
 | L10 | Privacy policy and ToS | One page: no telemetry, mirrors log IPs (R2/CDN, say so), no account. | website |
 | L12 | Security contact | `security@` mailbox, `SECURITY.md`, `security.txt` on the website, CVE process: Debian-security covers base, Kiln covers own packages within 7 days. | |

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Glaze
+Comment=Glaze Desktop — native Wayland session
+Exec=glaze-start
+TryExec=glaze-start
+DesktopNames=Glaze
+Keywords=desktop;session;wayland;glaze;

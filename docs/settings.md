@@ -15,7 +15,7 @@ Owner: agent D. Schema requests for the shell and compositor:
 
 | How | What happens |
 |---|---|
-| Start menu, then **Glaze Settings** | `~/.local/share/applications/glaze-settings.desktop` runs `~/.local/bin/glaze-settings` |
+| Launcher, then **Glaze Settings** | `~/.local/share/applications/glaze-settings.desktop` runs `~/.local/bin/glaze-settings` |
 | `glaze-settings [--page PAGE] [--search TEXT] [--focus SETTING-ID]` | Opens the window. If it is already open, it is raised and focused (single instance, `org.glaze.Settings`) |
 | `glaze-settings --help` | Lists every option and command |
 
@@ -28,27 +28,36 @@ Wayland display), the app prints
 
 | Category | Page | Controls |
 |---|---|---|
-| Personalise | Appearance | Clay or Classic; Light, Dark or Automatic; theme file; accent (swatches, colour picker, hex, with a contrast warning); corner radius; stroke weight; shadow strength; paper texture set and intensity (including none); reduced effects; icon style; fonts; interface scale |
-| | Wallpaper | Grid of sets from `assets/wallpapers/manifest.toml` (paper-hills default, terracotta-waves, hills-hard-edge, kiln, draft, margin, night-paper, classic-teal) with thumbnails; custom image; light/dark variant; fit; per-monitor set; desktop icons |
-| | Animation | Live motion preview; style (smooth, snappy, off); speed; reduce motion; stop-motion mode (disabled, "coming later"); frame-time logging |
-| Desktop | Taskbar | Edge, density, height, auto-hide, button style, label mode, grouping, suggested pins, section order, tray items, clock (24 h, seconds, date and its format), float/tile toggle visibility and scope, per-monitor overrides |
-| | Start menu | Cascading or compact grid, brand strip, icon size, anchor, width and height, pinned-apps editor, grid columns, recent apps, search result limit, power row |
-| | Windows | Default stacking or tiling, per-workspace override, gaps, focus follows mouse, pointer follows focus, keybinding editor with conflict detection (Glaze action ids) |
+| Personalise | Appearance | Theme gallery (Terracotta, Grey, Orange, Green, Blue and imported themes), colour scheme, theme colours, text size and reduced effects. Advanced holds exact accent colour, shape, paper texture, icons, fonts, interface scale and OLED black. |
+| | Wallpaper | Bundled wallpapers with light and dark previews, custom images, solid colour, dimming and desktop icons. |
+| | Animation | Preview, style, speed, window movement and reduced motion. Frame-time logging is under Advanced. |
+| Desktop | Taskbar | Edge, density, auto-hide, window buttons and clock. Advanced holds thickness, section order, tray contents, date format, layout switch and per-display overrides. |
+| | Launcher | Apps and tiles, Classic menu or Compact grid, and pinned apps. Advanced holds layout-specific options and the search result limit. |
+| | Windows | Stacking or tiling. Advanced holds workspace layouts and a reference for Glaze keyboard shortcuts. In a Sway session, this page shows Sway's window controls. |
 | System | Displays | Per output: resolution, scale, rotation and position through Sway IPC (`swaymsg output`), or `wlr-randr` as a fallback. Apply, then keep or revert within 15 s |
+| | Keyboard | Search and select a layout, then try it in the typing field. Glaze starts with the system layout and applies changes to running apps. |
 | | Sound | Volume and mute through `wpctl` (or `pactl` as a fallback). Without a sound server it shows a "No sound server found" state |
-| | Network | NetworkManager devices and addresses (`nmcli`); Wi-Fi radio switch |
-| | Power | Batteries from `/sys/class/power_supply` (or a "No battery" state); reduced effects |
-| | Default apps | Browser, file manager, text editor, image viewer, document viewer and mail, written to `~/.config/mimeapps.list` (XDG). Without an explicit default, the app GIO would pick is shown as "(system choice)". Glaze terminal choice |
-| | About | Distro-aware logo (Kiln lockup on Kiln, Glaze mark elsewhere, `[branding]` override, see `docs/branding.md`); OS, kernel, CPU, memory, host, display server, GTK; Glaze and settings versions; licences; config file paths; reset all |
+| | Network | Wi-Fi power, scan, join, disconnect and forget. NetworkManager saves new connections for the current user. Wired connections show addresses. |
+| | Bluetooth | Power, scan, pair, connect, disconnect and forget through BlueZ. Settings prompts for a PIN or passkey when the device requires one. |
+| | Power | Batteries from `/sys/class/power_supply` (or a "No battery" state) |
+| | Default apps | Browser, file manager, text editor, image viewer, document viewer and mail, written to `~/.config/mimeapps.list` (XDG). Without an explicit default, the app GIO would pick is shown as "(system choice)" |
+| | About | Distribution logo and computer details. Advanced holds version information, licences, diagnostics, configuration files, reset and branding. |
 
-Header: **Undo** (also Ctrl+Z), **Reset section...**, **Import theme...**,
-**Export theme...**. Sidebar: search (Ctrl+F) matches titles, groups and
-keywords on every page. Enter jumps to the first match, which is scrolled into
-view, flashed and focused.
+Use **Undo** (Ctrl+Z) or **Reset section…** in the header. Search (Ctrl+F) matches titles, groups and keywords. Enter opens the first result and expands its Advanced section when needed.
 
-Rows marked **saved only** store a value that no Glaze component reads yet
-(see `settings-needs.md`). Rows marked **applies now** call a system tool
-directly.
+Rows marked **saved only** store a value for future use. See [Settings gaps](settings-needs.md).
+
+## Edit a theme
+
+In Appearance, choose a theme and use **Theme colours** to change the accent,
+background or taskbar. Changes apply as you make them. Background and taskbar
+colours are saved for the current light or dark scheme. The desktop preview transitions as colours change and respects reduced motion. A reset button restores
+the selected theme’s colour for that control. The pickers keep the current
+colour when a new background or taskbar colour would make text hard to read.
+OLED black takes priority over a theme’s dark background and taskbar colours.
+
+**Save as theme…** adds the current look to the gallery under a name you choose.
+Use **Export file…** in the same dialog to share it as a TOML file. Choosing a different theme restores that theme’s colours. Undo brings your edits back.
 
 ## Window controls (Sway)
 
@@ -63,6 +72,20 @@ Settings has its own buttons:
 - **Close** quits.
 
 On other compositors the buttons send the normal GTK requests.
+
+## Keyboard layout
+
+**System layout** follows the installer or the distribution's keyboard
+configuration. A selection in Settings overrides the system layout for this
+account. Session overrides set through `XKB_DEFAULT_LAYOUT` or
+`XKB_DEFAULT_VARIANT` take precedence. Glaze keeps the system keyboard model
+and options, such as the Compose key, when you choose another layout.
+
+Glaze updates the seat when the system file or the Settings selection changes.
+If the chosen layout is unavailable, it uses the system layout and falls back
+to English (US) if needed. On a non-Latin layout, Glaze can use Latin letters
+from another configured group or the US key positions for its shortcuts.
+Ordinary typing keeps the selected layout. Sway manages its own layout.
 
 ## Dark mode for other apps
 
@@ -108,7 +131,7 @@ glaze-settings --get desktop.wallpaper_set
 glaze-settings --set desktop.wallpaper_set kiln      # VALUE is TOML or a bare string
 glaze-settings --set appearance.scheme dark
 glaze-settings --unset appearance.accent
-glaze-settings --set settings:wallpaper.fit fit      # settings: = sidecar
+glaze-settings --set motion.intensity low
 glaze-settings --check                               # validate config.toml
 glaze-settings --export-theme my.toml --name "Mine"
 glaze-settings --import-theme my.toml

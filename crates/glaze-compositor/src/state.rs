@@ -12,14 +12,18 @@
 
 use smithay::wayland::seat::WaylandFocus;
 use std::ffi::OsString;
+use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use calloop::{LoopHandle, LoopSignal};
+use glaze_common::keyboard::{self, Keymap};
 use glaze_wm::{LayoutScope, ModeRequest, Rect};
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
 use smithay::backend::renderer::gles::GlesTexture;
 use smithay::backend::renderer::ContextId;
-use smithay::desktop::{layer_map_for_output, PopupManager, Space, Window, WindowSurfaceType};
+use smithay::desktop::{
+    layer_map_for_output, PopupGrab, PopupManager, Space, Window, WindowSurfaceType,
+};
 use smithay::input::keyboard::XkbConfig;
 use smithay::input::pointer::{CursorImageStatus, PointerHandle};
 use smithay::input::{Seat, SeatState};
@@ -200,6 +204,7 @@ pub struct State {
     pub loop_signal: LoopSignal,
     pub socket_name: OsString,
     pub control_socket: Option<std::path::PathBuf>,
+    spawned_clients: Vec<Child>,
 
     pub compositor_state: CompositorState,
     pub shm_state: ShmState,
@@ -233,6 +238,7 @@ pub struct State {
     pub lock_surfaces: Vec<(Output, smithay::wayland::session_lock::LockSurface)>,
     pub last_locker_spawn: Option<Instant>,
     pub popups: PopupManager,
+    pub popup_grab: Option<PopupGrab<Self>>,
 
     pub seat: Seat<Self>,
     pub pointer: PointerHandle<Self>,
@@ -289,6 +295,11 @@ pub struct State {
     pub ipc_new: Vec<String>,
     /// mtimes of the config file and the colour-scheme file.
     pub config_stamp: Option<(Option<std::time::SystemTime>, Option<std::time::SystemTime>)>,
+    theme_stamps: Vec<(std::path::PathBuf, Option<std::time::SystemTime>)>,
+    system_keymap_stamp: [Option<std::time::SystemTime>; keyboard::SYSTEM_CONFIG_PATHS.len()],
+    // Record failed requests too, so appearance changes do not keep retrying them.
+    keyboard_keymaps: [Keymap; 2],
+    applied_keymap: Keymap,
     /// (dark, accent) last derived from config, to apply only real changes.
     pub config_look: Option<(bool, Option<String>)>,
     /// Motion from the command line / environment (wins over config).
@@ -394,12 +405,16 @@ impl State {
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(dh, SEAT_NAME);
         let pointer = seat.add_pointer();
-        seat.add_keyboard(
-            XkbConfig::default(),
-            KEY_REPEAT_DELAY_MS,
-            KEY_REPEAT_RATE_HZ,
-        )
-        .map_err(|e| std::io::Error::other(format!("keyboard (libxkbcommon?): {e}")))?;
+        let config_path = glaze_common::paths::glaze_config_dir().join("config.toml");
+        let keyboard = glaze_common::GlazeConfig::load_from(&config_path)
+            .map(|config| config.keyboard)
+            .unwrap_or_default();
+        let system = Keymap::system();
+        let keyboard_keymaps = [system.with_preference(&keyboard), system];
+        let applied_keymap = configure_keyboard(&keyboard_keymaps, None, |keymap| {
+            seat.add_keyboard(keymap, KEY_REPEAT_DELAY_MS, KEY_REPEAT_RATE_HZ)
+                .map(|_| ())
+        })?;
 
         let title_font = match crate::frame::load_title_font() {
             Some((font, path)) => {
@@ -427,6 +442,7 @@ impl State {
             loop_signal,
             socket_name,
             control_socket: None,
+            spawned_clients: Vec::new(),
             compositor_state,
             shm_state,
             xdg_shell_state,
@@ -453,6 +469,7 @@ impl State {
             lock_surfaces: Vec::new(),
             last_locker_spawn: None,
             popups: PopupManager::default(),
+            popup_grab: None,
             seat,
             pointer,
             cursor_status: CursorImageStatus::default_named(),
@@ -491,6 +508,10 @@ impl State {
             ipc_last: String::new(),
             ipc_new: Vec::new(),
             config_stamp: None,
+            theme_stamps: Vec::new(),
+            system_keymap_stamp: [None; keyboard::SYSTEM_CONFIG_PATHS.len()],
+            keyboard_keymaps,
+            applied_keymap,
             config_look: None,
             motion_override: options.motion_override,
             snap_preview: None,
@@ -537,19 +558,62 @@ impl State {
         self.needs_redraw = true;
     }
 
-    /// Re-read `~/.config/glaze/config.toml` and `~/.config/glaze/colour-scheme`
-    /// when they changed: frame scheme/accent and motion settings follow live.
+    /// Reload the keyboard layout, frame palette and motion when their files change.
     pub fn reload_config(&mut self, force: bool) {
         let dir = glaze_common::paths::glaze_config_dir();
         let cfg_path = dir.join("config.toml");
         let scheme_path = dir.join("colour-scheme");
         let mtime = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         let stamp = (mtime(&cfg_path), mtime(&scheme_path));
-        if !force && self.config_stamp == Some(stamp) {
+        let system_keymap_stamp =
+            keyboard::SYSTEM_CONFIG_PATHS.map(|path| mtime(std::path::Path::new(path)));
+        if !force
+            && self.config_stamp == Some(stamp)
+            && self.system_keymap_stamp == system_keymap_stamp
+            && self
+                .theme_stamps
+                .iter()
+                .all(|(path, stamp)| mtime(path) == *stamp)
+        {
             return;
         }
         self.config_stamp = Some(stamp);
+        self.system_keymap_stamp = system_keymap_stamp;
         let cfg = glaze_common::config::GlazeConfig::load_from(&cfg_path).ok();
+        if cfg.is_some() || stamp.0.is_none() {
+            let keyboard = cfg
+                .as_ref()
+                .map(|cfg| cfg.keyboard.clone())
+                .unwrap_or_default();
+            let system = Keymap::system();
+            let next = [system.with_preference(&keyboard), system];
+            if next != self.keyboard_keymaps {
+                if let Some(keyboard) = self.seat.get_keyboard() {
+                    let previous = self.applied_keymap.clone();
+                    match configure_keyboard(&next, Some(&previous), |keymap| {
+                        keyboard.set_xkb_config(self, keymap)
+                    }) {
+                        Ok(applied) => self.applied_keymap = applied,
+                        Err(error) => warn!(%error, "keeping the current keyboard layout"),
+                    }
+                }
+                self.keyboard_keymaps = next;
+            }
+        }
+        self.theme_stamps = cfg
+            .as_ref()
+            .and_then(|c| c.appearance.theme_file.as_deref())
+            .map(|spec| {
+                let dirs = glaze_common::config_check::theme_dirs();
+                glaze_common::config_check::theme_file_candidates(spec, &dirs)
+                    .into_iter()
+                    .map(|path| {
+                        let stamp = mtime(&path);
+                        (path, stamp)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let file_scheme = std::fs::read_to_string(&scheme_path)
             .ok()
             .map(|s| s.trim().to_owned());
@@ -558,7 +622,19 @@ impl State {
             Some("light") => false,
             _ => cfg.as_ref().is_some_and(config_is_dark),
         };
-        let accent = cfg.as_ref().and_then(|c| c.appearance.accent.clone());
+        let accent = cfg.as_ref().and_then(|c| {
+            if c.appearance.theme_file.is_none() {
+                return c.appearance.accent.clone();
+            }
+            let mut c = c.clone();
+            c.appearance.scheme = if dark {
+                glaze_common::config::ColorScheme::Dark
+            } else {
+                glaze_common::config::ColorScheme::Light
+            };
+            let (tokens, _, _) = glaze_common::config_check::load_tokens(&c);
+            Some(tokens.palette.accent.to_rgb().to_hex())
+        });
         let look = (dark, accent.clone());
         if force || self.config_look.as_ref() != Some(&look) {
             info!(dark, accent = ?accent, "frame scheme from config");
@@ -575,7 +651,7 @@ impl State {
                     _ => base,
                 },
                 reduced: c.appearance.reduced_motion || c.motion.style == MotionStyle::Off,
-                intensity: read_intensity(&cfg_path),
+                intensity: crate::anim::Intensity::parse(&c.motion.intensity).unwrap_or_default(),
                 low_power: self.motion.low_power,
             };
             if motion != self.motion {
@@ -797,6 +873,7 @@ impl State {
         self.ipc_new.push(id.clone());
         self.wlr_foreign_toplevel_new(&id);
         self.apply_layout(true);
+        self.restore_window_keyboard_focus();
     }
 
     /// The close animation for a window that is going away, or `None` when
@@ -1222,7 +1299,34 @@ impl State {
             return false;
         }
         self.apply_layout(true);
+        self.restore_window_keyboard_focus();
         true
+    }
+
+    pub(crate) fn restore_window_keyboard_focus(&mut self) {
+        let keyboard = self.seat.get_keyboard().expect("keyboard");
+        let current = keyboard.current_focus();
+        let exclusive = current.as_ref().is_some_and(|surface| {
+            self.outputs.iter().any(|output| {
+                layer_map_for_output(output)
+                    .layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
+                    .is_some_and(|layer| {
+                        layer.cached_state().keyboard_interactivity
+                            == smithay::wayland::shell::wlr_layer::KeyboardInteractivity::Exclusive
+                    })
+            })
+        });
+        if self.locked || exclusive {
+            return;
+        }
+        let surface = self
+            .wm
+            .focused()
+            .and_then(|id| self.entry_for_id(id))
+            .and_then(|index| self.windows[index].wl_surface());
+        if current != surface {
+            keyboard.set_focus(self, surface, SERIAL_COUNTER.next_serial());
+        }
     }
 
     pub fn minimize_window(&mut self, id: &str) -> bool {
@@ -1300,8 +1404,8 @@ impl State {
     }
 
     /// Spawn a client inside this compositor.
-    pub fn spawn(&self, command: &str) {
-        let mut cmd = std::process::Command::new("sh");
+    pub fn spawn(&mut self, command: &str) {
+        let mut cmd = Command::new("sh");
         cmd.arg("-c").arg(command);
         cmd.env("WAYLAND_DISPLAY", &self.socket_name);
         match self.xdisplay {
@@ -1319,9 +1423,69 @@ impl State {
             cmd.env(crate::control::SOCKET_ENV, path);
         }
         match cmd.spawn() {
-            Ok(child) => info!(command, pid = child.id(), "spawned client"),
+            Ok(child) => {
+                info!(command, pid = child.id(), "spawned client");
+                self.spawned_clients.push(child);
+            }
             Err(e) => warn!(command, %e, "failed to spawn client"),
         }
+    }
+
+    pub(crate) fn reap_spawned_clients(&mut self) {
+        reap_clients(&mut self.spawned_clients);
+    }
+}
+
+fn reap_clients(clients: &mut Vec<Child>) {
+    clients.retain_mut(|child| match child.try_wait() {
+        Ok(None) => true,
+        Ok(Some(status)) => {
+            debug!(pid = child.id(), %status, "spawned client exited");
+            false
+        }
+        Err(e) => {
+            warn!(pid = child.id(), %e, "failed to wait for spawned client");
+            false
+        }
+    });
+}
+
+#[cfg(test)]
+mod child_tests {
+    use super::*;
+    use std::process::Stdio;
+
+    #[test]
+    fn reaps_exited_clients_without_waiting_for_live_or_untracked_children() {
+        let live = Command::new("sh")
+            .args(["-c", "read -r line"])
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let live_pid = live.id();
+        let exited = Command::new("sh").args(["-c", "exit 3"]).spawn().unwrap();
+        let exited_pid = libc::pid_t::try_from(exited.id()).unwrap();
+        let mut unrelated = Command::new("sh").args(["-c", "exit 7"]).spawn().unwrap();
+        let mut clients = vec![live, exited];
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while clients.len() == 2 && Instant::now() < deadline {
+            reap_clients(&mut clients);
+            if clients.len() == 2 {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        let remaining: Vec<_> = clients.iter().map(Child::id).collect();
+        // SAFETY: Wait for this specific PID and discard its status.
+        let waited = unsafe { libc::waitpid(exited_pid, std::ptr::null_mut(), libc::WNOHANG) };
+        let wait_error = std::io::Error::last_os_error();
+        for mut client in clients {
+            drop(client.stdin.take());
+            client.wait().unwrap();
+        }
+        assert_eq!(remaining, [live_pid]);
+        assert_eq!(waited, -1);
+        assert_eq!(wait_error.raw_os_error(), Some(libc::ECHILD));
+        assert_eq!(unrelated.wait().unwrap().code(), Some(7));
     }
 }
 
@@ -1337,19 +1501,45 @@ fn set_state(
     }
 }
 
-/// `[motion] intensity = "off" | "low" | "normal" | "high"` (raw TOML read,
-/// so the shared config schema does not need to know the key yet).
-fn read_intensity(path: &std::path::Path) -> crate::anim::Intensity {
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|t| t.parse::<toml::Table>().ok())
-        .and_then(|t| {
-            t.get("motion")?
-                .get("intensity")?
-                .as_str()
-                .and_then(crate::anim::Intensity::parse)
-        })
-        .unwrap_or_default()
+fn configure_keyboard(
+    keymaps: &[Keymap; 2],
+    applied: Option<&Keymap>,
+    mut apply: impl FnMut(XkbConfig<'_>) -> Result<(), smithay::input::keyboard::Error>,
+) -> std::io::Result<Keymap> {
+    let [requested, system] = keymaps;
+    let english = Keymap::english_us();
+    let candidates = [
+        Some(requested),
+        (system != requested).then_some(system),
+        (&english != system && &english != requested).then_some(&english),
+    ];
+    for keymap in candidates.into_iter().flatten() {
+        if applied == Some(keymap) {
+            return Ok(keymap.clone());
+        }
+        if keymap.names_are_valid() {
+            match apply(xkb_config(keymap)) {
+                Ok(()) => {
+                    info!(layout = %keymap.layout, variant = %keymap.variant, "keyboard layout applied");
+                    return Ok(keymap.clone());
+                }
+                Err(error) => warn!(layout = %keymap.layout, %error, "keyboard layout rejected"),
+            }
+        } else {
+            warn!("keyboard layout contains an invalid character");
+        }
+    }
+    Err(std::io::Error::other("no usable keyboard layout"))
+}
+
+fn xkb_config(keymap: &Keymap) -> XkbConfig<'_> {
+    XkbConfig {
+        rules: &keymap.rules,
+        model: &keymap.model,
+        layout: &keymap.layout,
+        variant: &keymap.variant,
+        options: Some(keymap.options.clone()),
+    }
 }
 
 /// Effective scheme from `[appearance]`: `scheme_mode = "auto"` is light

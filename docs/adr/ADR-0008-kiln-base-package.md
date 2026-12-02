@@ -9,10 +9,23 @@ The live-image builder installs the same package for arm64 and amd64. The
 installer copies it as part of the image's installed package set.
 
 The package supplies `ID=kiln`, `VERSION_ID=26.11` and `ID_LIKE=debian` in
-`/etc/os-release`. Kiln sets its own release number.
-`dpkg-divert` keeps Debian's file available for upgrades and restores it when
-`kiln-base` is removed. Debian's `/usr/lib/os-release` stays available during
-package transitions. APT's Debian suite remains `trixie`.
+`/usr/lib/os-release`, which Debian's `/etc/os-release` symlink points at.
+Kiln sets its own release number. `dpkg-divert` keeps Debian's file as
+`/usr/lib/os-release.debian` and restores it when `kiln-base` is removed.
+Up to 26.11-7 the package diverted `/etc/os-release` itself; that clashed with
+live-build's own diversion of the same path, so 26.11-8 moved to `/usr/lib`.
+live-build still restores a saved Debian copy of `/etc/os-release` at the end
+of the build, so the tmpfiles rule `kiln-os-release.conf` (26.11-9) relinks it
+at every boot. APT's Debian suite remains `trixie`.
+
+### Boot time (26.11-9)
+
+Measured on the arm64 live ISO in QEMU (HVF, 4 GB): 9.3 s to the desktop
+(2.4 s kernel, 6.9 s userspace), 767 MiB used. The image hook
+`0900-kiln-boot-stamps` builds the linker cache and stamps `/etc/.updated` and
+`/var/.updated`, so `ldconfig.service` (3.3 s) and the other
+`ConditionNeedsUpdate=` units no longer run at boot. `blueman-mechanism` (1.2 s)
+is disabled by preset; D-Bus starts it on first use.
 
 Glaze publishes the display to systemd and D-Bus before requesting the desktop
 portal. Kiln skips early systemd portal requests until a graphical display has

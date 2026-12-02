@@ -47,6 +47,8 @@ struct Menu {
     /// Navigable buttons in visual order, with the app id they launch.
     items: RefCell<Vec<(gtk4::Button, String)>>,
     grid_len: Cell<usize>,
+    grid_width: i32,
+    columns: usize,
     selected: Cell<usize>,
     recent: RefCell<RecentApps>,
     ctx: Ctx,
@@ -82,17 +84,38 @@ pub fn toggle_start() {
 }
 
 /// Wire the start menu to `button`.
-pub fn attach(button: &gtk4::Button, ctx: &Ctx, position: PanelPosition) {
+pub fn attach(
+    button: &gtk4::Button,
+    ctx: &Ctx,
+    position: PanelPosition,
+    monitor: Option<&gdk::Monitor>,
+) -> Box<dyn Fn()> {
     START_BUTTON.with(|b| *b.borrow_mut() = Some(button.downgrade()));
-    if ctx.cfg.launcher.style == glaze_common::config::MenuStyle::TwoPane {
-        crate::start_pane::attach(button, ctx, position);
-        return;
+    let (mut width, mut height) = monitor.map_or((1280, 800), |monitor| {
+        let geometry = monitor.geometry();
+        (geometry.width(), geometry.height())
+    });
+    if position.is_vertical() {
+        width -= panel_ui::panel_thickness(ctx);
+    } else {
+        height -= panel_ui::panel_thickness(ctx);
+    }
+    let width = (width - 16).max(1);
+    let height = (height - 16).max(1);
+    if ctx.cfg.launcher.style == glaze_common::config::MenuStyle::TwoPane
+        && width >= crate::start_pane::WIDTH
+        && height >= crate::start_pane::MIN_HEIGHT
+    {
+        return crate::start_pane::attach(button, ctx, position, height);
     }
     if ctx.cfg.launcher.style == glaze_common::config::MenuStyle::Classic {
-        crate::classic_menu::attach(button, ctx, position);
-        return;
+        return crate::classic_menu::attach(button, ctx, position);
     }
     let lc = &ctx.cfg.launcher;
+    let width = lc.width.min(width);
+    let height = lc.height.min(height);
+    let grid_width = (width - 34).max(1);
+    let columns = lc.columns.clamp(1, ((grid_width + 4) / 60).max(1) as usize);
     let pop = gtk4::Popover::new();
     pop.add_css_class("glaze-popover");
     pop.add_css_class("glaze-start-menu");
@@ -113,7 +136,7 @@ pub fn attach(button: &gtk4::Button, ctx: &Ctx, position: PanelPosition) {
     );
 
     let card = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
-    card.set_size_request(lc.width, lc.height);
+    card.set_size_request(width, height);
 
     // Header: brand symbol + name (Kiln only on Kiln).
     let header = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
@@ -189,6 +212,8 @@ pub fn attach(button: &gtk4::Button, ctx: &Ctx, position: PanelPosition) {
         confirm,
         items: RefCell::new(Vec::new()),
         grid_len: Cell::new(0),
+        grid_width,
+        columns,
         selected: Cell::new(0),
         recent: RefCell::new(RecentApps::load(&RecentApps::default_path(), 8)),
         ctx: ctx.clone(),
@@ -217,6 +242,19 @@ pub fn attach(button: &gtk4::Button, ctx: &Ctx, position: PanelPosition) {
         key.set_propagation_phase(gtk4::PropagationPhase::Capture);
         let m = menu.clone();
         key.connect_key_pressed(move |_, keyval, _, _| {
+            if keyval != gdk::Key::Escape {
+                let on_action = m
+                    .pop
+                    .root()
+                    .and_downcast::<gtk4::Window>()
+                    .and_then(|window| gtk4::prelude::GtkWindowExt::focus(&window))
+                    .is_some_and(|focus| {
+                        focus.is_ancestor(&m.footer) || focus.is_ancestor(&m.confirm)
+                    });
+                if on_action || m.confirm.is_visible() {
+                    return glib::Propagation::Proceed;
+                }
+            }
             let nav = match keyval {
                 gdk::Key::Up => Some(Nav::Up),
                 gdk::Key::Down => Some(Nav::Down),
@@ -266,6 +304,18 @@ pub fn attach(button: &gtk4::Button, ctx: &Ctx, position: PanelPosition) {
         let b = button.clone();
         pop.connect_closed(move |_| b.remove_css_class("glaze-open"));
     }
+    let weak = Rc::downgrade(&menu);
+    let button = button.downgrade();
+    Box::new(move || {
+        if let (Some(m), Some(b)) = (weak.upgrade(), button.upgrade()) {
+            if !m.pop.is_visible() || m.closing.get() {
+                m.open();
+                b.add_css_class("glaze-open");
+            } else {
+                m.entry.grab_focus();
+            }
+        }
+    })
 }
 
 impl Menu {
@@ -420,7 +470,7 @@ impl Menu {
             .iter()
             .filter_map(|id| apps.iter().find(|a| &a.id == id))
             .collect();
-        let cols = self.ctx.cfg.launcher.columns.max(2);
+        let cols = self.columns;
         if !pins.is_empty() {
             body.append(&Self::section_title("Pinned"));
             let grid = gtk4::Grid::new();
@@ -428,8 +478,7 @@ impl Menu {
             grid.set_row_spacing(4);
             grid.set_halign(gtk4::Align::Start);
             // Fixed-width tiles so a short pin list does not stretch.
-            let usable = self.ctx.cfg.launcher.width - 24 - 10;
-            let tile_w = ((usable - 4 * (cols as i32 - 1)) / cols as i32).max(56);
+            let tile_w = ((self.grid_width - 4 * (cols as i32 - 1)) / cols as i32).max(1);
             for (i, app) in pins.iter().enumerate() {
                 let t = self.tile(app);
                 t.set_size_request(tile_w, -1);
@@ -538,7 +587,7 @@ impl Menu {
             self.selected.get(),
             len,
             self.grid_len.get(),
-            self.ctx.cfg.launcher.columns.max(2),
+            self.columns,
             nav,
         );
         self.select(next, true);
@@ -593,7 +642,7 @@ impl Menu {
                 Glyph::Moon,
                 "Sleep",
                 None,
-                &["systemctl", "suspend"],
+                &["sh", "-c", crate::SUSPEND_SH],
             ),
             (
                 "logout",
@@ -607,14 +656,14 @@ impl Menu {
                 Glyph::Restart,
                 "Restart",
                 Some("Restart now?"),
-                &["systemctl", "reboot"],
+                &["sh", "-c", crate::REBOOT_SH],
             ),
             (
                 "power",
                 Glyph::Power,
                 "Shut down",
                 Some("Shut down now?"),
-                &["systemctl", "poweroff"],
+                &["sh", "-c", crate::POWEROFF_SH],
             ),
         ];
         for (icon, glyph, tip, confirm, argv) in actions {

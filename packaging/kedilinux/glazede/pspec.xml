@@ -1,0 +1,86 @@
+<?xml version="1.0" ?>
+<!DOCTYPE PISI SYSTEM "https://www.pisilinux.org/projeler/pisi/pisi-spec.dtd">
+<PISI>
+    <Source>
+        <Name>glazede</Name>
+        <Homepage>https://github.com/kilnorg/GlazeDE</Homepage>
+        <Packager>
+            <Name>Mandrusia</Name>
+            <Email>143601569+Mandrusian@users.noreply.github.com</Email>
+        </Packager>
+        <License>MIT</License>
+        <IsA>app:gui</IsA>
+        <PartOf>desktop.glaze</PartOf>
+        <Summary>Glaze, a native Wayland desktop environment</Summary>
+        <Description>Glaze is a native Wayland desktop: its own Smithay compositor, a GTK4 shell (taskbar, start menu, notifications) and a settings app. It adds a Glaze session to the login screen and never replaces the default one.</Description>
+        <!-- refresh-archive.sh fills in the URL and sha1sum for a pushed ref. -->
+        <Archive sha1sum="@SHA1@" type="targz">@URL@</Archive>
+        <!-- Kedi's own logo lockups (static/ in kedilinux/kedilinux), shown by Glaze on the About page. -->
+        <Archive sha1sum="68c31950d3e62817715e293e50e86271355e3acc" type="binary">https://raw.githubusercontent.com/kedilinux/kedilinux/7458d3b02bdb5a42a4820b7dd961fedd579cf497/static/kedi-logo-black.png</Archive>
+        <Archive sha1sum="624e8769d03a2c347d71b9d61dacc8f4003912f3" type="binary">https://raw.githubusercontent.com/kedilinux/kedilinux/7458d3b02bdb5a42a4820b7dd961fedd579cf497/static/kedi-logo-white.png</Archive>
+        <Archive sha1sum="4cc77b90af91e615a64ae04893fdffa7939db84c" type="binary">https://raw.githubusercontent.com/kedilinux/kedilinux/7458d3b02bdb5a42a4820b7dd961fedd579cf497/LICENSE</Archive>
+        <BuildDependencies>
+            <Dependency>rust</Dependency>
+            <Dependency>dconf</Dependency>
+            <Dependency>gtk4-devel</Dependency>
+            <Dependency>gtk4-layer-shell-devel</Dependency>
+            <Dependency>libseatd-devel</Dependency>
+            <Dependency>libinput-devel</Dependency>
+            <Dependency>libxkbcommon-devel</Dependency>
+            <Dependency>wayland-devel</Dependency>
+            <Dependency>mesa-devel</Dependency>
+            <Dependency>libdrm-devel</Dependency>
+            <Dependency>eudev-devel</Dependency>
+        </BuildDependencies>
+    </Source>
+
+    <Package>
+        <Name>glazede</Name>
+        <RuntimeDependencies>
+            <Dependency>gtk4</Dependency>
+            <Dependency>polkit</Dependency>
+            <Dependency>lxqt-policykit</Dependency>
+            <Dependency>dejavu-fonts</Dependency>
+            <Dependency>dconf</Dependency>
+            <Dependency>gsettings-desktop-schemas</Dependency>
+            <Dependency>gtk4-layer-shell</Dependency>
+            <Dependency>libseatd</Dependency>
+            <Dependency>libinput</Dependency>
+            <Dependency>libxkbcommon</Dependency>
+            <Dependency>wayland</Dependency>
+            <Dependency>mesa</Dependency>
+            <Dependency>libdrm</Dependency>
+            <Dependency>eudev</Dependency>
+            <Dependency>elogind</Dependency>
+            <Dependency>dbus</Dependency>
+            <Dependency>NetworkManager</Dependency>
+            <Dependency>bluez</Dependency>
+            <Dependency>xkeyboard-config</Dependency>
+            <Dependency>xorg-xwayland</Dependency>
+            <Dependency>xdg-desktop-portal-gtk</Dependency>
+        </RuntimeDependencies>
+        <Files>
+            <Path fileType="executable">/usr/bin</Path>
+            <Path fileType="data">/usr/share/wayland-sessions</Path>
+            <Path fileType="data">/usr/share/applications</Path>
+            <Path fileType="data">/usr/share/glaze</Path>
+            <Path fileType="executable">/usr/libexec/glaze</Path>
+            <Path fileType="data">/usr/share/themes/GlazeDE</Path>
+            <Path fileType="data">/usr/share/polkit-1/actions</Path>
+            <Path fileType="data">/usr/share/bash-completion</Path>
+            <Path fileType="data">/usr/share/zsh</Path>
+            <Path fileType="man">/usr/share/man</Path>
+            <Path fileType="doc">/usr/share/doc</Path>
+        </Files>
+    </Package>
+
+    <History>
+        <Update release="1">
+            <Date>2026-11-30</Date>
+            <Version>0.1.0</Version>
+            <Comment>First release, for KediLinux (OpenRC + elogind)</Comment>
+            <Name>Mandrusia</Name>
+            <Email>143601569+Mandrusian@users.noreply.github.com</Email>
+        </Update>
+    </History>
+</PISI>

@@ -8,15 +8,19 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INC="$HERE/config/includes.chroot"
 LOCAL_SRC="${KILN_LOCAL:-/usr/local}"          # Kiln apps (build-all.sh installs here)
 GLAZE_SRC="${GLAZE_PREFIX:-$HOME/.local}"       # deployed Glaze binaries (sync-build.sh --install)
-GLAZE_REPO="${GLAZE_REPO:-$HOME/glaze-comp}"    # synced repo checkout (themes, assets, sway.conf)
+GLAZE_REPO="${GLAZE_REPO:-$HOME/glaze}"         # synced repo checkout (themes, assets, sway.conf)
 mkdir -p "$INC/usr/local" "$INC/usr/share/plymouth/themes" "$INC/etc/skel/.config/glaze"
+
+echo "== Kiln base defaults"
+mkdir -p "$INC/usr/share/kiln"
+dpkg-deb --root-owner-group --build "$HERE/../deb/kiln-base" "$INC/usr/share/kiln/kiln-base.deb"
 
 echo "== Kiln apps: all of $LOCAL_SRC (build-all.sh installs only Kiln apps there; ~26 MB)"
 rsync -a --exclude 'bin/fede-*' --exclude 'include' --exclude '*.la' --exclude 'share/man' "$LOCAL_SRC/" "$INC/usr/local/"
 
 echo "== Glaze session: binaries from $GLAZE_SRC/bin, data from the repo checkout $GLAZE_REPO"
 mkdir -p "$INC/usr/local/bin" "$INC/usr/local/share/wayland-sessions" "$INC/usr/local/share/applications" "$INC/usr/local/share/glaze"
-for b in glaze glaze-service glaze-session glaze-compositor glaze-shell glaze-settings; do
+for b in glaze glaze-service glaze-session glaze-compositor glaze-shell glaze-settings kiln-care; do
   found=""
   for d in "$GLAZE_SRC/bin" "$GLAZE_REPO/target/release" "$GLAZE_REPO/apps/$b/target/release"; do
     [ -x "$d/$b" ] && { found="$d/$b"; break; }

@@ -240,17 +240,20 @@ pub fn run() -> io::Result<()> {
         Err(e) => warn!(%e, "control socket unavailable"),
     }
 
-    // Live frame colours and motion settings from the Glaze config and the
-    // system colour scheme (~/.config/glaze/colour-scheme), polled once a
-    // second (a stat of two files).
+    // Poll config changes and reap exited clients without adding another
+    // wake-up to the idle desktop.
     state.reload_config(true);
-    let _ = state.loop_handle.insert_source(
-        calloop::timer::Timer::from_duration(Duration::from_secs(1)),
-        |_, _, state| {
-            state.reload_config(false);
-            calloop::timer::TimeoutAction::ToDuration(Duration::from_secs(1))
-        },
-    );
+    state
+        .loop_handle
+        .insert_source(
+            calloop::timer::Timer::from_duration(Duration::from_secs(1)),
+            |_, _, state| {
+                state.reload_config(false);
+                state.reap_spawned_clients();
+                calloop::timer::TimeoutAction::ToDuration(Duration::from_secs(1))
+            },
+        )
+        .map_err(|e| io::Error::other(e.to_string()))?;
 
     for cmd in args.options.spawn.clone() {
         state.spawn(&cmd);

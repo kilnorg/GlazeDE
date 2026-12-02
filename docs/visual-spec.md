@@ -132,7 +132,7 @@ Shadows are emitted from role colours only — never a raw literal
 | Panel | `0 1px 3px @glaze_shadow` (soft, low) | same rule, but `shadow` is a crisp near-black at 24% alpha |
 | Launcher / overlay | `0 8px 28px @glaze_shadow, inset 0 1px 0 @glaze_highlight` | same rule, tight alpha, reads as a hard bevel edge |
 | Generic menu | `0 6px 20px @glaze_shadow` | same rule |
-| Start button | `inset 0 1px 0 @glaze_highlight` | same rule, high-contrast highlight |
+| Launcher button | `inset 0 1px 0 @glaze_highlight` | same rule, high-contrast highlight |
 | Running task | `inset 0 1px 0 @glaze_highlight, 0 1px 2px @glaze_shadow` | same rule |
 | Large content regions | **none** | **none** |
 

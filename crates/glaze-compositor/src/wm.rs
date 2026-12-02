@@ -215,7 +215,9 @@ impl WindowManager {
         let base_y = area.y + (area.h - h) / 2 - CASCADE_STEP * (CASCADE_WRAP / 2);
         let offset = self.cascade * CASCADE_STEP;
         self.cascade = (self.cascade + 1) % CASCADE_WRAP;
-        clamp_visible(Rect::new(base_x + offset, base_y + offset, w, h), area)
+        let x = (base_x + offset).clamp(area.x, area.x + (area.w - w).max(0));
+        let y = (base_y + offset).clamp(area.y, area.y + (area.h - h).max(0));
+        Rect::new(x, y, w, h)
     }
 
     /// Forget a window. Focus moves to the topmost visible window.
@@ -763,6 +765,16 @@ mod tests {
         let rb = rect_of(&m, &b);
         assert_ne!((ra.x, ra.y), (rb.x, rb.y), "cascade offsets new windows");
         assert!(m.work_area().contains(&ra));
+    }
+
+    #[test]
+    fn cascade_keeps_large_new_windows_inside_the_work_area() {
+        let area = Rect::new(0, 0, 1280, 760);
+        let mut wm = WindowManager::new(area);
+        for _ in 0..CASCADE_WRAP {
+            let id = wm.add_window(None, "Settings", (1120, 740), false);
+            assert!(area.contains(&rect_of(&wm, &id)));
+        }
     }
 
     #[test]
