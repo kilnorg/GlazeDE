@@ -54,25 +54,25 @@ linux_mode() {
   [ "$(id -u)" = 0 ] || die "run as root: sudo sh kiln-asahi.sh linux"
   grep -qi apple /proc/device-tree/compatible 2>/dev/null || die "this is not an Apple Silicon machine"
   DRY=1; [ "${2:-}" = --apply ] && DRY=0
-  for t in sgdisk mkfs.ext4 rsync curl unsquashfs; do command -v $t >/dev/null || die "missing tool: $t"; done
+  for t in sgdisk parted mkfs.ext4 rsync curl unsquashfs; do command -v $t >/dev/null || die "missing tool: $t"; done
   ESP="${KILN_ESP:-$(findmnt -no SOURCE /boot/efi 2>/dev/null || true)}"
   [ -n "$ESP" ] || die "no mounted ESP at /boot/efi (set KILN_ESP=/dev/nvme0n1pN)"
   disk="/dev/$(lsblk -no PKNAME "$ESP")"
   say "Existing Asahi found. ESP: $ESP on $disk"
   say "Free space on $disk (Kiln needs 20 GB or more):"
   sgdisk -p "$disk" | tail -n +1
-  free_gb=$(parted -sm "$disk" unit GB print free 2>/dev/null | awk -F: '$1=="1" || /free/ {gsub("GB","",$4); if ($4+0>m) m=$4+0} END{print int(m)}')
+  free_gb=$(parted -sm "$disk" unit GB print free 2>/dev/null | awk -F: '$5=="free" {gsub("GB","",$4); if ($4+0>m) m=$4+0} END{print int(m)}')
   say "Largest free block: ${free_gb:-0} GB"
   [ "${free_gb:-0}" -ge 20 ] || die "not enough unpartitioned space; shrink a partition first (macOS Disk Utility or Asahi's own resize)"
   say "Plan: create a Kiln root partition in the largest free block, unpack Kiln into it,"
   say "      copy its kernel + initramfs to the ESP, and add a Kiln entry to the existing boot menu."
   if [ "$DRY" = 1 ]; then say "Dry run only. Re-run with:  sudo sh kiln-asahi.sh linux --apply"; exit 0; fi
   ask "This writes to $disk. Continue?" || exit 0
-  before=$(sgdisk -p "$disk" | awk '$1~/^[0-9]+$/{n=$1} END{print n+0}')
+  before=$(sgdisk -p "$disk" | awk '$1~/^[0-9]+$/{printf " %s ", $1}')
   sgdisk -n 0:0:0 -t 0:8300 -c 0:Kiln "$disk"
   partprobe "$disk"; sleep 2
-  new=$(sgdisk -p "$disk" | awk '$1~/^[0-9]+$/{n=$1} END{print n}')
-  [ "$new" -gt "$before" ] || die "partition was not created"
+  new=$(sgdisk -p "$disk" | awk -v before="$before" '$1~/^[0-9]+$/ && index(before, " " $1 " ") == 0 {print $1; exit}')
+  [ -n "$new" ] || die "partition was not created"
   case "$disk" in *[0-9]) p="${disk}p${new}";; *) p="${disk}${new}";; esac
   mkfs.ext4 -L kiln-root "$p"
   mnt=/mnt/kiln-root; mkdir -p $mnt; mount "$p" $mnt

@@ -69,7 +69,7 @@ pub fn command_for(action: SessionAction, env: &SessionEnv) -> Vec<String> {
                 }
                 argv
             } else if env.is_wayland {
-                vec!["swaylock".into()]
+                vec![env.locker.clone().unwrap_or_else(|| "swaylock".into())]
             } else {
                 vec!["loginctl".into(), "lock-session".into()]
             }

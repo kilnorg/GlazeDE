@@ -211,6 +211,8 @@ impl Dispatch<ZwlrScreencopyFrameV1, FrameData> for State {
 fn capture(
     renderer: &mut GlesRenderer,
     size: Size<i32, Physical>,
+    scale: f64,
+    transform: Transform,
     elements: &[GlazeElement],
     clear: [f32; 4],
 ) -> Result<(Vec<u8>, bool), String> {
@@ -220,7 +222,7 @@ fn capture(
         (size.w, size.h).into(),
     )
     .map_err(|e| format!("offscreen: {e}"))?;
-    let mut tracker = OutputDamageTracker::new((size.w, size.h), 1.0, Transform::Normal);
+    let mut tracker = OutputDamageTracker::new((size.w, size.h), scale, transform);
     let mut target = renderer
         .bind(&mut texture)
         .map_err(|e| format!("bind: {e}"))?;
@@ -261,10 +263,12 @@ pub fn serve(
         mine.iter().for_each(|p| p.frame.failed());
         return;
     };
+    let scale = output.current_scale().fractional_scale();
+    let transform = output.current_transform();
     let shot = if state.locked {
         Err("session locked".to_string())
     } else {
-        capture(renderer, size, elements, clear)
+        capture(renderer, size, scale, transform, elements, clear)
     };
     let (pixels, flipped) = match shot {
         Ok(s) => s,
@@ -280,19 +284,37 @@ pub fn serve(
     let full_stride = size.w as usize * 4;
     for p in mine {
         let r = p.region;
+        if r.loc.x < 0
+            || r.loc.y < 0
+            || r.size.w <= 0
+            || r.size.h <= 0
+            || r.loc.x.saturating_add(r.size.w) > size.w
+            || r.loc.y.saturating_add(r.size.h) > size.h
+        {
+            p.frame.failed();
+            continue;
+        }
         let written = shm::with_buffer_contents_mut(&p.buffer, |ptr, len, b| {
+            if b.offset < 0 || b.stride < 0 {
+                return false;
+            }
+            let offset = b.offset as usize;
             let stride = b.stride as usize;
-            let need = b.offset as usize + stride * r.size.h as usize;
+            let row_bytes = match (r.size.w as usize).checked_mul(4) {
+                Some(n) if n <= stride => n,
+                _ => return false,
+            };
+            let Some(byte_len) = stride.checked_mul(r.size.h as usize) else {
+                return false;
+            };
+            let Some(need) = offset.checked_add(byte_len) else {
+                return false;
+            };
             if need > len {
                 return false;
             }
             // SAFETY: the pool is at least `need` bytes long (checked above).
-            let dst = unsafe {
-                std::slice::from_raw_parts_mut(
-                    ptr.add(b.offset as usize),
-                    stride * r.size.h as usize,
-                )
-            };
+            let dst = unsafe { std::slice::from_raw_parts_mut(ptr.add(offset), byte_len) };
             for row in 0..r.size.h as usize {
                 // GL reads rows bottom-up; `flipped` reports a mapping that is
                 // already top-down (checked against grim on real hardware).
@@ -301,9 +323,8 @@ pub fn serve(
                 } else {
                     r.loc.y as usize + row
                 };
-                let src = &pixels[src_row * full_stride + r.loc.x as usize * 4..]
-                    [..r.size.w as usize * 4];
-                let out = &mut dst[row * stride..][..r.size.w as usize * 4];
+                let src = &pixels[src_row * full_stride + r.loc.x as usize * 4..][..row_bytes];
+                let out = &mut dst[row * stride..][..row_bytes];
                 // RGBA (Abgr8888 in memory) to BGRX (Xrgb8888 in memory).
                 for (d, s) in out.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
                     d[0] = s[2];

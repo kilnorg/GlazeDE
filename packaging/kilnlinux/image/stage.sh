@@ -29,8 +29,8 @@ for b in glaze glaze-service glaze-session glaze-compositor glaze-shell glaze-se
   install -m 0755 "$found" "$INC/usr/local/bin/$b"
 done
 [ -x "$GLAZE_REPO/target/release/glaze-toplevel-ctl" ] && install -m 0755 "$GLAZE_REPO/target/release/glaze-toplevel-ctl" "$INC/usr/local/bin/" || true
-cp -a "$GLAZE_REPO/themes" "$INC/usr/local/share/glaze/themes"
-cp -a "$GLAZE_REPO/assets" "$INC/usr/local/share/glaze/assets"
+rsync -a --delete "$GLAZE_REPO/themes/" "$INC/usr/local/share/glaze/themes/"
+rsync -a --delete "$GLAZE_REPO/assets/" "$INC/usr/local/share/glaze/assets/"
 cat > "$INC/usr/local/share/wayland-sessions/glaze.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application

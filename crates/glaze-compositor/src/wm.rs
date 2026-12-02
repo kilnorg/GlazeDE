@@ -742,8 +742,11 @@ fn clamp_visible(r: Rect, area: Rect) -> Rect {
     const KEEP: i32 = 48;
     let w = r.w.min(area.w.max(1));
     let h = r.h.min(area.h.max(1));
-    let x = r.x.clamp(area.x - w + KEEP, area.right() - KEEP);
-    let y = r.y.clamp(area.y, area.bottom() - KEEP);
+    let min_x = area.x - w + KEEP;
+    let max_x = (area.right() - KEEP).max(min_x);
+    let max_y = (area.bottom() - KEEP).max(area.y);
+    let x = r.x.clamp(min_x, max_x);
+    let y = r.y.clamp(area.y, max_y);
     Rect::new(x, y, w, h)
 }
 

@@ -724,7 +724,10 @@ impl State {
             let _ = s.set_nonblocking(true);
             match (&*s).write(payload.as_bytes()) {
                 Ok(n) if n == payload.len() => true,
-                Ok(_) => true, // short write: the next event resyncs anyway
+                Ok(_) => {
+                    info!("control: event subscriber short write; disconnecting");
+                    false
+                }
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => true,
                 Err(_) => {
                     info!("control: event subscriber gone");

@@ -133,12 +133,6 @@ pub fn runtime_dir() -> PathBuf {
 pub fn current_uid() -> u32 {
     #[cfg(unix)]
     {
-        // Reading /proc avoids a libc dependency for this one value.
-        if let Ok(s) = std::fs::read_to_string("/proc/self/loginuid") {
-            if let Ok(n) = s.trim().parse::<u32>() {
-                return n;
-            }
-        }
         unsafe { getuid() }
     }
     #[cfg(not(unix))]

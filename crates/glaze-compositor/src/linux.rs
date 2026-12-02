@@ -450,16 +450,27 @@ fn add_control_client(state: &mut State, stream: UnixStream) {
     if stream.set_nonblocking(true).is_err() {
         return;
     }
+    const MAX_CONTROL_BUF: usize = 64 * 1024;
     let mut buf: Vec<u8> = Vec::new();
     let res = state.loop_handle.insert_source(
         Generic::new(stream, Interest::READ, Mode::Level),
         move |_, stream, state: &mut State| {
             let s: &UnixStream = stream;
             let mut chunk = [0u8; 4096];
+            let mut closed = false;
             loop {
                 match (&*s).read(&mut chunk) {
-                    Ok(0) => return Ok(PostAction::Remove),
-                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    Ok(0) => {
+                        closed = true;
+                        break;
+                    }
+                    Ok(n) => {
+                        if buf.len() + n > MAX_CONTROL_BUF {
+                            warn!("control client buffer overflow; disconnecting");
+                            return Ok(PostAction::Remove);
+                        }
+                        buf.extend_from_slice(&chunk[..n]);
+                    }
                     Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
                     Err(_) => return Ok(PostAction::Remove),
                 }
@@ -495,11 +506,26 @@ fn add_control_client(state: &mut State, stream: UnixStream) {
                 }
                 let mut out = reply.to_string();
                 out.push('\n');
-                let _ = s.set_nonblocking(false);
-                let _ = (&*s).write_all(out.as_bytes());
-                let _ = s.set_nonblocking(true);
+                let bytes = out.as_bytes();
+                let mut written = 0;
+                while written < bytes.len() {
+                    match (&*s).write(&bytes[written..]) {
+                        Ok(0) => return Ok(PostAction::Remove),
+                        Ok(n) => written += n,
+                        Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                            warn!("control client write would block; disconnecting");
+                            return Ok(PostAction::Remove);
+                        }
+                        Err(_) => return Ok(PostAction::Remove),
+                    }
+                }
             }
-            Ok(PostAction::Continue)
+            if closed {
+                Ok(PostAction::Remove)
+            } else {
+                Ok(PostAction::Continue)
+            }
         },
     );
     if let Err(e) = res {

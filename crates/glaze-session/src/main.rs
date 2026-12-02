@@ -233,6 +233,7 @@ fn cmd_run(args: &[String]) -> ExitCode {
                         if !d.is_empty() {
                             eprintln!("glaze-session: XWayland is ready: DISPLAY={d}");
                             supervisor.extend_env([("DISPLAY".to_string(), d)]);
+                            supervisor.sync_activation_environment();
                             break;
                         }
                     }
@@ -304,7 +305,7 @@ fn cmd_run(args: &[String]) -> ExitCode {
     for name in &failed {
         eprintln!("glaze-session: failed to start component '{name}'");
     }
-    if failed.len() == supervisor.status().len() {
+    if !supervisor.any_running() {
         eprintln!("glaze-session: no components started; refusing to idle");
         return ExitCode::FAILURE;
     }

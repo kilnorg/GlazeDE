@@ -177,17 +177,29 @@ pub fn process_input_event<B: InputBackend>(state: &mut State, event: InputEvent
         }
         InputEvent::PointerMotion { event } => {
             let mut pos = state.pointer_location + event.delta();
-            if let Some(geo) = state
-                .output
-                .as_ref()
-                .and_then(|o| state.space.output_geometry(o))
+            let geos: Vec<_> = state
+                .outputs
+                .iter()
+                .filter_map(|o| state.space.output_geometry(o))
+                .filter(|g| g.size.w > 0 && g.size.h > 0)
+                .collect();
+            if let Some(clamped) = geos
+                .iter()
+                .map(|geo| {
+                    let cx = pos
+                        .x
+                        .clamp(geo.loc.x as f64, (geo.loc.x + geo.size.w - 1) as f64);
+                    let cy = pos
+                        .y
+                        .clamp(geo.loc.y as f64, (geo.loc.y + geo.size.h - 1) as f64);
+                    let dx = pos.x - cx;
+                    let dy = pos.y - cy;
+                    (dx * dx + dy * dy, Point::from((cx, cy)))
+                })
+                .min_by(|(d1, _), (d2, _)| d1.total_cmp(d2))
+                .map(|(_, p)| p)
             {
-                pos.x = pos
-                    .x
-                    .clamp(geo.loc.x as f64, (geo.loc.x + geo.size.w - 1) as f64);
-                pos.y = pos
-                    .y
-                    .clamp(geo.loc.y as f64, (geo.loc.y + geo.size.h - 1) as f64);
+                pos = clamped;
             }
             on_motion(state, pos, event.time_msec());
         }
@@ -362,23 +374,26 @@ pub fn under(state: &State, pos: Point<f64, Logical>) -> Option<Under> {
         }
         return None;
     }
-    let output = state.output.as_ref()?;
-    let output_geo = state.space.output_geometry(output)?;
-    let map = layer_map_for_output(output);
     let layer_hit = |layers: &[Layer]| -> Option<Under> {
-        for layer in layers {
-            // A popover stays interactive above the transparent dismiss layer.
-            for kind in [
-                WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE,
-                WindowSurfaceType::TOPLEVEL | WindowSurfaceType::SUBSURFACE,
-            ] {
-                for l in map.layers_on(*layer).rev() {
-                    let Some(geo) = map.layer_geometry(l) else {
-                        continue;
-                    };
-                    let origin = (geo.loc + output_geo.loc).to_f64();
-                    if let Some((surface, loc)) = l.surface_under(pos - origin, kind) {
-                        return Some(Under::Surface(surface, loc.to_f64() + origin));
+        for output in &state.outputs {
+            let Some(output_geo) = state.space.output_geometry(output) else {
+                continue;
+            };
+            let map = layer_map_for_output(output);
+            for layer in layers {
+                // A popover stays interactive above the transparent dismiss layer.
+                for kind in [
+                    WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE,
+                    WindowSurfaceType::TOPLEVEL | WindowSurfaceType::SUBSURFACE,
+                ] {
+                    for l in map.layers_on(*layer).rev() {
+                        let Some(geo) = map.layer_geometry(l) else {
+                            continue;
+                        };
+                        let origin = (geo.loc + output_geo.loc).to_f64();
+                        if let Some((surface, loc)) = l.surface_under(pos - origin, kind) {
+                            return Some(Under::Surface(surface, loc.to_f64() + origin));
+                        }
                     }
                 }
             }
@@ -417,7 +432,7 @@ pub fn under(state: &State, pos: Point<f64, Logical>) -> Option<Under> {
         {
             return Some(Under::Surface(surface, (sloc + loc).to_f64()));
         }
-        if entry.ssd {
+        if entry.insets(&state.wm) != crate::frame::Insets::NONE {
             let resizable = !state
                 .wm
                 .get(id)
@@ -737,14 +752,11 @@ fn root_surface(surface: &WlSurface) -> WlSurface {
 }
 
 fn focus_layer_if_interactive(state: &mut State, surface: &WlSurface, serial: Serial) {
-    let Some(output) = state.output.clone() else {
-        return;
-    };
-    let interactive = {
-        let map = layer_map_for_output(&output);
+    let interactive = state.outputs.iter().any(|output| {
+        let map = layer_map_for_output(output);
         map.layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
             .is_some_and(|l| l.cached_state().keyboard_interactivity != KeyboardInteractivity::None)
-    };
+    });
     if interactive {
         let keyboard = state.seat.get_keyboard().expect("keyboard");
         keyboard.set_focus(state, Some(surface.clone()), serial);
@@ -1018,7 +1030,11 @@ impl PointerGrab<State> for MoveGrab {
         }
     }
 
-    fn unset(&mut self, _data: &mut State) {}
+    fn unset(&mut self, data: &mut State) {
+        data.snap_preview = None;
+        data.frame_cursor = None;
+        data.needs_redraw = true;
+    }
 
     passthrough_gestures!();
 }
@@ -1075,7 +1091,11 @@ impl PointerGrab<State> for ResizeGrab {
         }
     }
 
-    fn unset(&mut self, _data: &mut State) {}
+    fn unset(&mut self, data: &mut State) {
+        data.resizing = None;
+        data.frame_cursor = None;
+        data.needs_redraw = true;
+    }
 
     passthrough_gestures!();
 }

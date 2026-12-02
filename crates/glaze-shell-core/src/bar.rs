@@ -217,7 +217,12 @@ pub fn task_buttons(
     // which changes on every focus change. Buttons keep creation order
     // (numeric window ids grow monotonically on Sway); non-numeric ids keep
     // their reported order after the numeric ones.
-    live.sort_by_key(|w| w.id.parse::<u64>().unwrap_or(u64::MAX));
+    live.sort_by_key(|w| {
+        w.id.rsplit('-')
+            .next()
+            .and_then(|n| n.parse::<u64>().ok())
+            .unwrap_or(u64::MAX)
+    });
     let mut buttons = match grouping {
         GroupingMode::Always => build(&live, apps, true, labels, m),
         GroupingMode::Never => build(&live, apps, false, labels, m),

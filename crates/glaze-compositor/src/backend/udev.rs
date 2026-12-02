@@ -45,6 +45,7 @@ use smithay::output::{Mode, Output, PhysicalProperties, Subpixel};
 use smithay::reexports::drm::control::{connector, crtc, Device as ControlDevice, ModeTypeFlags};
 use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
+use smithay::reexports::wayland_server::backend::GlobalId;
 use smithay::utils::Rectangle;
 use smithay::utils::{DeviceFd, Transform};
 use tracing::{error, info, warn};
@@ -66,12 +67,15 @@ pub struct OffscreenTarget {
     pub buffer: TextureRenderBuffer<GlesTexture>,
     pub tracker: OutputDamageTracker,
     pub size: (i32, i32),
+    pub scale: f64,
+    pub transform: Transform,
     pub age: usize,
 }
 
 pub struct OutputSurface {
     pub offscreen: Option<OffscreenTarget>,
     pub output: Output,
+    pub global: Option<GlobalId>,
     pub connector: connector::Handle,
     pub compositor: GbmDrmCompositor,
     /// A page flip is queued and its vblank has not arrived yet.
@@ -297,11 +301,14 @@ fn device_removed(state: &mut State, device_id: DevT) {
     warn!(node = %gpu.node, "primary GPU removed");
     state.loop_handle.remove(gpu.token);
     for (_, s) in gpu.surfaces {
-        remove_output(state, &s.output);
+        remove_output(state, &s.output, s.global);
     }
 }
 
-fn remove_output(state: &mut State, output: &Output) {
+fn remove_output(state: &mut State, output: &Output, global: Option<GlobalId>) {
+    if let Some(global) = global {
+        state.display_handle.remove_global::<State>(global);
+    }
     state.space.unmap_output(output);
     state.outputs.retain(|o| o != output);
     if state.output.as_ref() == Some(output) {
@@ -362,8 +369,8 @@ pub fn output_scale() -> smithay::output::Scale {
 
 /// Bring every connected connector up, drop disconnected ones.
 pub fn scan_connectors(state: &mut State) {
-    let mut added: Vec<Output> = Vec::new();
-    let mut removed: Vec<Output> = Vec::new();
+    let mut added: Vec<(crtc::Handle, Output)> = Vec::new();
+    let mut removed: Vec<(Output, Option<GlobalId>)> = Vec::new();
     {
         let Some(data) = udev_data_mut(state) else {
             return;
@@ -390,7 +397,7 @@ pub fn scan_connectors(state: &mut State) {
         for crtc in gone {
             if let Some(s) = gpu.surfaces.remove(&crtc) {
                 info!(output = %s.output.name(), "connector disconnected");
-                removed.push(s.output);
+                removed.push((s.output, s.global));
             }
         }
         let saved = saved_outputs();
@@ -499,6 +506,7 @@ pub fn scan_connectors(state: &mut State) {
                 OutputSurface {
                     offscreen: None,
                     output: output.clone(),
+                    global: None,
                     connector: *conn,
                     compositor,
                     pending: false,
@@ -509,13 +517,13 @@ pub fn scan_connectors(state: &mut State) {
                     last_vblank: None,
                 },
             );
-            added.push(output);
+            added.push((crtc, output));
         }
     }
-    for output in removed {
-        remove_output(state, &output);
+    for (output, global) in removed {
+        remove_output(state, &output, global);
     }
-    for output in added {
+    for (crtc, output) in added {
         let existing: Vec<(i32, i32)> = state
             .outputs
             .iter()
@@ -527,7 +535,13 @@ pub fn scan_connectors(state: &mut State) {
             .and_then(|s| s.position)
             .unwrap_or((crate::wm::next_output_x(&existing), 0));
         output.change_current_state(None, None, None, Some(pos.into()));
-        let _global = output.create_global::<State>(&state.display_handle);
+        let global = output.create_global::<State>(&state.display_handle);
+        if let Some(s) = udev_data_mut(state)
+            .and_then(|d| d.gpu.as_mut())
+            .and_then(|g| g.surfaces.get_mut(&crtc))
+        {
+            s.global = Some(global);
+        }
         state.space.map_output(&output, pos);
         state.outputs.push(output.clone());
         if state.output.is_none() {
@@ -814,7 +828,13 @@ fn compose_offscreen(
 ) -> Option<crate::render::GlazeElement> {
     let mode = s.output.current_mode()?;
     let size = (mode.size.w, mode.size.h);
-    if s.offscreen.as_ref().map(|o| o.size) != Some(size) {
+    let scale = s.output.current_scale().fractional_scale();
+    let transform = s.output.current_transform();
+    if s.offscreen
+        .as_ref()
+        .map(|o| (o.size, o.scale, o.transform))
+        != Some((size, scale, transform))
+    {
         let texture: GlesTexture = match Offscreen::<GlesTexture>::create_buffer(
             renderer,
             Fourcc::Abgr8888,
@@ -834,10 +854,12 @@ fn compose_offscreen(
             Transform::Normal,
             Some(vec![full]),
         );
-        let tracker = OutputDamageTracker::new((size.0, size.1), 1.0, Transform::Normal);
+        let tracker = OutputDamageTracker::new((size.0, size.1), scale, transform);
         info!(
             width = size.0,
             height = size.1,
+            scale,
+            ?transform,
             "offscreen composition target"
         );
         s.offscreen = Some(OffscreenTarget {
@@ -845,6 +867,8 @@ fn compose_offscreen(
             buffer,
             tracker,
             size,
+            scale,
+            transform,
             age: 0,
         });
     }
@@ -1164,6 +1188,9 @@ pub fn set_output(
                 s.refresh = Duration::from_secs_f64(1.0 / hz(&m).max(1.0));
                 s.offscreen = None;
             }
+        }
+        if setting.scale.is_some() || transform.is_some() {
+            s.offscreen = None;
         }
         s.dirty = true;
         s.output.clone()

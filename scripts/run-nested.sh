@@ -148,7 +148,7 @@ EOF
         export WLR_RENDERER
     fi
 
-    exec "$COMPOSITOR" ${extra_args[@]+"${extra_args[@]}"} -c "$cfg"
+    "$COMPOSITOR" ${extra_args[@]+"${extra_args[@]}"} -c "$cfg"
 fi
 
 # --- --use-current: run the shell in the existing session -------------------

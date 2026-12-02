@@ -20,11 +20,12 @@ sudo install -d -m 0755 /etc/apt/keyrings
 if [ ! -s /etc/apt/keyrings/packages.mozilla.org.asc ]; then
   sudo apt-get update -qq
   sudo apt-get install -y -qq wget gnupg ca-certificates
-  wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O /tmp/moz.gpg
   export GNUPGHOME="$(mktemp -d)"
-  got="$(gpg -n -q --import --import-options import-show /tmp/moz.gpg | awk '/^ +[0-9A-F]{40}$/{gsub(/ /,""); print; exit}')"
+  trap 'rm -rf "$GNUPGHOME"' EXIT
+  wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O "$GNUPGHOME/moz.gpg"
+  got="$(gpg -n -q --import --import-options import-show "$GNUPGHOME/moz.gpg" | awk '/^ +[0-9A-F]{40}$/{gsub(/ /,""); print; exit}')"
   if [ "$got" != "$MOZ_FPR" ]; then echo "Mozilla key fingerprint mismatch: $got" >&2; exit 1; fi
-  sudo install -m 0644 /tmp/moz.gpg /etc/apt/keyrings/packages.mozilla.org.asc
+  sudo install -m 0644 "$GNUPGHOME/moz.gpg" /etc/apt/keyrings/packages.mozilla.org.asc
 fi
 echo "deb [signed-by=/etc/apt/keyrings/packages.mozilla.org.asc] https://packages.mozilla.org/apt mozilla main" | sudo tee /etc/apt/sources.list.d/mozilla.list >/dev/null
 printf 'Package: *\nPin: origin packages.mozilla.org\nPin-Priority: 1000\n' | sudo tee /etc/apt/preferences.d/mozilla >/dev/null

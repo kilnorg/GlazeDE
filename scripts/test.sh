@@ -82,7 +82,7 @@ step "cargo test --workspace" \
 # --- Accessibility audit ----------------------------------------------------
 
 step "glaze-a11y report (WCAG 2.2 AA)" \
-    cargo run -q -p glaze-a11y --bin glaze-a11y-report
+    cargo run -q -p glaze-a11y --bin glaze-a11y-report -- --strict
 
 # --- Cross-target compile checks --------------------------------------------
 #

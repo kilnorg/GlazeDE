@@ -8,7 +8,7 @@ Type=oneshot
 ExecStart=/usr/bin/kiln-care check
 SuccessExitStatus=1
 ProtectSystem=strict
-ReadWritePaths=/var/lib/dpkg /run/kiln
+ReadWritePaths=/var/lib/dpkg -/run/kiln
 
 [Install]
 WantedBy=multi-user.target

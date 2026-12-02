@@ -72,7 +72,12 @@ mkdir -p "$BINDIR" "$APPDIR"
 
 linked=0
 for b in "${BINARIES[@]}"; do
-    src="$ROOT/target/$PROFILE/$b"
+    case "$b" in
+        glaze-shell|glaze-settings)
+            src="$ROOT/apps/$b/target/$PROFILE/$b" ;;
+        *)
+            src="$ROOT/target/$PROFILE/$b" ;;
+    esac
     if [[ -x "$src" ]]; then
         ln -sfn "$src" "$BINDIR/$b"
         log "linked $BINDIR/$b -> $src"
@@ -81,7 +86,7 @@ for b in "${BINARIES[@]}"; do
 done
 
 if [[ "$linked" -eq 0 ]]; then
-    die "no binaries found under $ROOT/target/$PROFILE. Run scripts/build.sh first."
+    die "no binaries found under $ROOT/target/$PROFILE or $ROOT/apps/*/target/$PROFILE. Run scripts/build.sh first."
 fi
 
 if [[ -x "$BINDIR/glaze-shell" ]]; then

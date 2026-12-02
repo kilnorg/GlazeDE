@@ -71,7 +71,7 @@ def value_noise(seed, cells):
 
 
 def grain():
-    r = rng(0xGLAZE01)
+    r = rng(0xFEDE01)
     low = value_noise(7, 8)
     a = [[0.0] * SIZE for _ in range(SIZE)]
     for y in range(SIZE):
@@ -90,7 +90,7 @@ def grain():
 
 
 def fibre():
-    r = rng(0xGLAZE02)
+    r = rng(0xFEDE02)
     base = value_noise(11, 4)
     a = [[0.25 * base[y][x] for x in range(SIZE)] for y in range(SIZE)]
     for _ in range(140):
@@ -110,7 +110,7 @@ def fibre():
 
 
 def laid():
-    r = rng(0xGLAZE03)
+    r = rng(0xFEDE03)
     wob = value_noise(5, 8)
     a = [[0.0] * SIZE for _ in range(SIZE)]
     for y in range(SIZE):

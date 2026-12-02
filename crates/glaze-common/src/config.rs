@@ -798,10 +798,24 @@ impl GlazeConfig {
 
     /// Save to `path`, creating parent directories as needed.
     pub fn save_to(&self, path: &std::path::Path) -> Result<(), ConfigError> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
+        let data = self.to_toml_string()?;
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| std::path::Path::new("."));
+        std::fs::create_dir_all(parent)?;
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("tmp");
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = parent.join(format!(".{name}.tmp.{}.{seq}", std::process::id()));
+        if let Err(e) = std::fs::write(&tmp, data) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(ConfigError::Io(e));
         }
-        std::fs::write(path, self.to_toml_string()?)?;
+        if let Err(e) = std::fs::rename(&tmp, path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(ConfigError::Io(e));
+        }
         Ok(())
     }
 
@@ -826,9 +840,7 @@ impl GlazeConfig {
 
     /// Effective panel thickness for the current theme and density.
     pub fn panel_height(&self, tokens: &ThemeTokens) -> i32 {
-        self.panel
-            .height
-            .unwrap_or(tokens.metrics.panel_height + self.panel.density.delta_px())
+        self.panel.height.unwrap_or(tokens.metrics.panel_height)
     }
 }
 

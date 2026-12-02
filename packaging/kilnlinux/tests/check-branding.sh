@@ -18,11 +18,21 @@ scan() {  # dir ; flag Debian mark lines
     | grep -Eiv "$ALLOW" | grep -Eiv '^\S+:[0-9]+:\s*#' || true
 }
 hits=$(scan "$PKG"); [ -z "$hits" ] || { bad "Debian mark in packaging:"; echo "$hits" | head -20 >&2; }
-grep -rIn --exclude-dir=tests -E 'Debian Kiln|Kiln Debian|desktop-base|debian-logo|openlogo' "$PKG" 2>/dev/null \
-  | grep -Ev ':[0-9]+:\s*#' | while read -r l; do echo "FAIL: forbidden mark: $l" >&2; done | grep -q . && fail=1
-grep -rIn --exclude-dir=tests -E 'ID *= *"?debian|ID *== *"?debian|\$ID" *= *"?debian' "$PKG" 2>/dev/null \
-  | while read -r l; do echo "FAIL: ID=debian check: $l" >&2; done | grep -q . && fail=1
-find "$PKG" -type f \( -iname '*swirl*' -o -iname 'debian*.png' -o -iname 'debian*.svg' \) | while read -r f; do echo "FAIL: Debian artwork $f" >&2; done | grep -q . && fail=1
+hits=$(grep -rIn --exclude-dir=tests -E 'Debian Kiln|Kiln Debian|desktop-base|debian-logo|openlogo' "$PKG" 2>/dev/null | grep -Ev ':[0-9]+:\s*#' || true)
+if [ -n "$hits" ]; then
+  while IFS= read -r l; do echo "FAIL: forbidden mark: $l" >&2; done <<< "$hits"
+  fail=1
+fi
+hits=$(grep -rIn --exclude-dir=tests -E 'ID *= *"?debian|ID *== *"?debian|\$ID" *= *"?debian' "$PKG" 2>/dev/null || true)
+if [ -n "$hits" ]; then
+  while IFS= read -r l; do echo "FAIL: ID=debian check: $l" >&2; done <<< "$hits"
+  fail=1
+fi
+hits=$(find "$PKG" -type f \( -iname '*swirl*' -o -iname 'debian*.png' -o -iname 'debian*.svg' \) || true)
+if [ -n "$hits" ]; then
+  while IFS= read -r f; do echo "FAIL: Debian artwork $f" >&2; done <<< "$hits"
+  fail=1
+fi
 
 osr() {  # file
   f="$1"; [ -r "$f" ] || { bad "missing $f"; return; }

@@ -339,6 +339,36 @@ pub fn output_elements(
         }
     }
 
+    // Locked: the lock surface of this output and nothing else (the clear
+    // colour is the paper background, also shown if the locker died).
+    if state.locked {
+        if let Some((_, lock)) = state
+            .lock_surfaces
+            .iter()
+            .find(|(o, s)| o == output && s.alive())
+        {
+            let d = state.motion.duration(crate::anim::durations::LOCK);
+            let a = if d.is_zero() {
+                1.0
+            } else {
+                (now.saturating_sub(state.locked_since).as_secs_f64() / d.as_secs_f64()).min(1.0)
+            };
+            out.extend(
+                render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<GlesRenderer>>(
+                    renderer,
+                    lock.wl_surface(),
+                    phys((0.0, 0.0), scale),
+                    scale,
+                    a as f32,
+                    Kind::Unspecified,
+                )
+                .into_iter()
+                .map(GlazeElement::Surface),
+            );
+        }
+        return out;
+    }
+
     // Drag-and-drop icon, under the pointer's hotspot.
     if let Some(icon) = state.dnd_icon.as_ref().filter(|s| s.is_alive()) {
         if pointer_here {
@@ -384,36 +414,6 @@ pub fn output_elements(
                 out.push(GlazeElement::Memory(e));
             }
         }
-    }
-
-    // Locked: the lock surface of this output and nothing else (the clear
-    // colour is the paper background, also shown if the locker died).
-    if state.locked {
-        if let Some((_, lock)) = state
-            .lock_surfaces
-            .iter()
-            .find(|(o, s)| o == output && s.alive())
-        {
-            let d = state.motion.duration(crate::anim::durations::LOCK);
-            let a = if d.is_zero() {
-                1.0
-            } else {
-                (now.saturating_sub(state.locked_since).as_secs_f64() / d.as_secs_f64()).min(1.0)
-            };
-            out.extend(
-                render_elements_from_surface_tree::<_, WaylandSurfaceRenderElement<GlesRenderer>>(
-                    renderer,
-                    lock.wl_surface(),
-                    phys((0.0, 0.0), scale),
-                    scale,
-                    a as f32,
-                    Kind::Unspecified,
-                )
-                .into_iter()
-                .map(GlazeElement::Surface),
-            );
-        }
-        return out;
     }
 
     let shadows = !state.motion.low_power;
@@ -924,7 +924,7 @@ fn capture_tree(
                     id: Id::new(),
                     texture,
                     context: context.clone(),
-                    offset: *loc + view.offset - geo_loc,
+                    offset: *loc - geo_loc,
                     size: view.dst,
                     scale: buffer_scale,
                     transform,

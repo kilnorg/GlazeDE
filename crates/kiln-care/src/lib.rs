@@ -59,12 +59,12 @@ pub fn parse_size(s: &str) -> Option<u64> {
         'M' | 'm' => (&s[..s.len() - 1], 1 << 20),
         'G' | 'g' => (&s[..s.len() - 1], 1 << 30),
         'T' | 't' => (&s[..s.len() - 1], 1 << 40),
-        'B' => (&s[..s.len() - 1], 1),
+        'B' | 'b' => (&s[..s.len() - 1], 1),
         c if c.is_ascii_digit() => (s, 1),
         _ => return None,
     };
     let v: f64 = num.trim().parse().ok()?;
-    if v < 0.0 {
+    if !v.is_finite() || v < 0.0 {
         return None;
     }
     Some((v * mul as f64) as u64)

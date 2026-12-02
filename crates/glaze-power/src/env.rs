@@ -31,6 +31,9 @@ pub struct SessionEnv {
     /// A lock mechanism is available: either logind's `lock-session` signal or a
     /// known Wayland locker binary on `$PATH`.
     pub has_lock_screen: bool,
+    /// Detected Wayland screen-locker binary on `$PATH`, if any.
+    #[serde(default)]
+    pub locker: Option<String>,
 }
 
 impl SessionEnv {
@@ -50,12 +53,19 @@ impl SessionEnv {
             has_systemd_user,
             is_wayland,
             has_lock_screen,
+            locker: None,
         }
     }
 
     /// Same environment, with `systemctl` presence set explicitly.
     pub fn with_systemctl(mut self, has_systemctl: bool) -> Self {
         self.has_systemctl = has_systemctl;
+        self
+    }
+
+    /// Same environment, with the detected Wayland locker binary set explicitly.
+    pub fn with_locker(mut self, locker: Option<String>) -> Self {
+        self.locker = locker;
         self
     }
 
@@ -92,11 +102,11 @@ impl SessionEnv {
 
         // logind's `lock-session` is itself a lock mechanism; otherwise accept a
         // known Wayland locker. We do not claim a lock screen we cannot see.
-        let has_lock_screen = has_logind
-            || on_path("swaylock")
-            || on_path("swaylock-effects")
-            || on_path("gtklock")
-            || on_path("hyprlock");
+        let locker = ["swaylock", "swaylock-effects", "gtklock", "hyprlock"]
+            .into_iter()
+            .find(|p| on_path(p))
+            .map(str::to_string);
+        let has_lock_screen = has_logind || locker.is_some();
 
         SessionEnv {
             session_id,
@@ -105,6 +115,7 @@ impl SessionEnv {
             has_systemd_user,
             is_wayland,
             has_lock_screen,
+            locker,
         }
     }
 

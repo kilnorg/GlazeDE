@@ -643,9 +643,7 @@ impl Supervisor {
             spec.name
         );
         self.env.push(("WAYLAND_DISPLAY".into(), name.clone()));
-        if self.update_activation_env {
-            update_activation_environment(&self.env);
-        }
+        self.sync_activation_environment();
         self.running.push(Running {
             spec,
             child: Some(child),
@@ -654,6 +652,14 @@ impl Supervisor {
             last_exit: None,
         });
         Ok(name)
+    }
+
+    /// Export the current supervisor environment to systemd/D-Bus activation
+    /// when `update_activation_env` is enabled.
+    pub fn sync_activation_environment(&self) {
+        if self.update_activation_env {
+            update_activation_environment(&self.env);
+        }
     }
 
     /// Exit status of a finished component, if it ran and stopped.
