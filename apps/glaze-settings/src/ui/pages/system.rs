@@ -169,7 +169,10 @@ pub fn power(app: &App) -> gtk::Widget {
             app,
             "power.lid_action",
             &["Sleep", "Hibernate", "Shut down", "Do nothing"].map(str::to_string),
-            LidAction::ALL.iter().position(|a| *a == current).unwrap_or(0),
+            LidAction::ALL
+                .iter()
+                .position(|a| *a == current)
+                .unwrap_or(0),
             Some("With a monitor connected, closing the lid only turns the laptop screen off."),
             false,
             |a, i| {

@@ -935,4 +935,3 @@ fn capture_tree(
     );
     out
 }
-

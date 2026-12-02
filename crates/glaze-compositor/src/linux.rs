@@ -209,9 +209,8 @@ pub fn run() -> io::Result<()> {
     // socket through `State::spawn`).
     match backend {
         BackendKind::Udev => {
-            crate::backend::udev::init(&mut state).map_err(|e| {
-                io::Error::other(format!("session (udev/DRM) backend failed: {e}"))
-            })?;
+            crate::backend::udev::init(&mut state)
+                .map_err(|e| io::Error::other(format!("session (udev/DRM) backend failed: {e}")))?;
             // Lid and sleep: only a real session has a lid and logind.
             state.start_logind();
         }

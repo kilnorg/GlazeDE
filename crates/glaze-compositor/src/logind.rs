@@ -57,9 +57,14 @@ impl Logind {
                 return None;
             }
         };
-        let lid_inhibitor = Proxy::new(&conn, DEST, PATH, MANAGER)
-            .ok()
-            .and_then(|p| inhibit(&p, "handle-lid-switch", "Glaze applies Settings > Power", "block"));
+        let lid_inhibitor = Proxy::new(&conn, DEST, PATH, MANAGER).ok().and_then(|p| {
+            inhibit(
+                &p,
+                "handle-lid-switch",
+                "Glaze applies Settings > Power",
+                "block",
+            )
+        });
         if lid_inhibitor.is_some() {
             info!("logind: Glaze handles the laptop lid");
         }
@@ -192,15 +197,14 @@ impl State {
             return;
         }
         let mut acks = std::mem::take(&mut self.sleep_acks);
-        let res = self.loop_handle.insert_source(
-            Timer::from_duration(LOCKED_FRAME),
-            move |_, _, _| {
-                for a in acks.drain(..) {
-                    let _ = a.send(());
-                }
-                TimeoutAction::Drop
-            },
-        );
+        let res =
+            self.loop_handle
+                .insert_source(Timer::from_duration(LOCKED_FRAME), move |_, _, _| {
+                    for a in acks.drain(..) {
+                        let _ = a.send(());
+                    }
+                    TimeoutAction::Drop
+                });
         if let Err(e) = res {
             warn!(%e, "logind: sleep release timer; sleep waits for the timeout");
         }

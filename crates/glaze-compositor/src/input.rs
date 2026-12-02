@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use glaze_wm::{detect_zone, Key, Mods, Rect};
 use smithay::backend::input::{
     AbsolutePositionEvent, Axis, AxisSource, ButtonState, Event, InputBackend, InputEvent,
-    KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
-    Switch, SwitchState, SwitchToggleEvent,
+    KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent, Switch,
+    SwitchState, SwitchToggleEvent,
 };
 use smithay::desktop::{layer_map_for_output, WindowSurfaceType};
 use smithay::input::keyboard::{keysyms, FilterResult, Keycode, Keysym, KeysymHandle};
@@ -1291,7 +1291,10 @@ fn probe(state: &State, pos: Point<f64, Logical>) -> serde_json::Value {
                 return format!("window:{}", e.id.as_deref().unwrap_or("?"));
             }
         }
-        format!("surface:{}", smithay::reexports::wayland_server::Resource::id(&root))
+        format!(
+            "surface:{}",
+            smithay::reexports::wayland_server::Resource::id(&root)
+        )
     };
     let under = match under(state, pos) {
         Some(Under::Surface(s, _)) => describe(&s),

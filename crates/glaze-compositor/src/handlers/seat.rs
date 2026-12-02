@@ -196,7 +196,11 @@ impl State {
         let serial = grab.serial();
         if let Some(keyboard) = self.seat.get_keyboard() {
             keyboard.set_focus(self, grab.current_grab(), serial);
-            keyboard.set_grab(self, smithay::desktop::PopupKeyboardGrab::new(&grab), serial);
+            keyboard.set_grab(
+                self,
+                smithay::desktop::PopupKeyboardGrab::new(&grab),
+                serial,
+            );
         }
         let pointer = self.pointer.clone();
         pointer.set_grab(
