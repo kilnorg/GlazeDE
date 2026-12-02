@@ -295,14 +295,12 @@ pub fn handle_ext_line(target: &mut dyn ControlTarget, line: &str) -> Option<Ext
             name,
             setting,
             save,
-        } => {
-            ExtReply::Json(match target.set_output(&name, &setting, save) {
-                Ok(()) => serde_json::json!({"kind": "ok"}),
-                Err(e) => {
-                    serde_json::json!({"kind": "error", "code": "invalid-request", "message": e})
-                }
-            })
-        }
+        } => ExtReply::Json(match target.set_output(&name, &setting, save) {
+            Ok(()) => serde_json::json!({"kind": "ok"}),
+            Err(e) => {
+                serde_json::json!({"kind": "error", "code": "invalid-request", "message": e})
+            }
+        }),
         ExtRequest::TestInput(ev) => ExtReply::Json(match target.test_input(&ev) {
             Ok(v) => serde_json::json!({"kind": "ok", "info": v}),
             Err(e) => serde_json::json!({"kind": "error", "code": "invalid-request", "message": e}),

@@ -279,7 +279,10 @@ fn cmd_run(args: &[String]) -> ExitCode {
     if let (false, Some(agent)) = (nested, agent) {
         // Start after the display and before the shell so the Store and
         // installer can request administrator access through PolicyKit.
-        let before_shell = components.iter().position(|c| c.name == "glaze-shell").unwrap();
+        let before_shell = components
+            .iter()
+            .position(|c| c.name == "glaze-shell")
+            .unwrap();
         components.insert(
             before_shell,
             glaze_session::Component::new("polkit-agent", agent).no_respawn(),
