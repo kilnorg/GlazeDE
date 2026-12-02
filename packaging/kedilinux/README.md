@@ -19,16 +19,24 @@ LXQt session, edits the display manager configuration or touches the bootloader.
 | `glazede/files/glaze-session.desktop` | Session entry. Runs `glaze-start`, which prepares the Glaze session and starts the native compositor. |
 | `glazede/files/dconf/` | Glaze session defaults for GTK client-side title bars. |
 | `glazede/files/glaze-settings.desktop` | Glaze Settings app entry. |
-| `refresh-archive.sh` | Points `pspec.xml` at the GitHub tarball of a ref pushed to `kilnorg/GlazeDE`, filling in the sha1 and `WorkDir`. |
 
 ## Build on KediLinux
 
 ```sh
-packaging/kedilinux/refresh-archive.sh <tag-or-commit>   # on any host with curl
-sudo pisi it -c system.devel                             # on Kedi, once
+sudo pisi it -c system.devel                             # once
 cd packaging/kedilinux/glazede && sudo pisi build pspec.xml
 sudo pisi it glazede-0.1.0-1-*.pisi
 ```
+
+The recipe builds the `v0.1.0` tag of `kilnorg/GlazeDE`. For a new release,
+push a tag `vX.Y.Z`, then in `pspec.xml` point the source `<Archive>` at
+`https://github.com/kilnorg/GlazeDE/archive/refs/tags/vX.Y.Z.tar.gz`, set its
+`sha1sum` (`curl -fsSL <url> | sha1sum`) and add a `<History>` entry with
+version `X.Y.Z`. `WorkDir` follows the version by itself.
+
+`pspec.xml` and `actions.py` are the whole recipe: the files under
+`glazede/files/` are installed from the release tarball. The copy in the Kedi
+recipe repository (`main/glazede/` in `kedilinux/kedilinux`) is those two files.
 
 If you installed the earlier desktop test package, check `pisi info glaze`.
 Remove that test package before installing `glazede` if its installed summary

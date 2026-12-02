@@ -14,8 +14,8 @@ from pisi.actionsapi import shelltools
 CORE_BINS = ("glaze-session", "glaze-service", "glaze-compositor", "glaze")
 APPS = ("glaze-shell", "glaze-settings")
 
-# Top directory of the GitHub tarball; refresh-archive.sh keeps it in sync.
-WorkDir = "GlazeDE-@REF@"
+# Top directory of the GitHub tag tarball (GlazeDE-<tag without the v>).
+WorkDir = "GlazeDE-%s" % get.srcVERSION()
 
 
 def build():
