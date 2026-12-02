@@ -373,6 +373,12 @@ button.fs-swatch.fs-selected {{ box-shadow: 0 0 0 2px @glaze_surface_raised, 0 0
 .fs-thumb-frame {{ border: {sw} solid @glaze_border; border-radius: {rs}px; background-color: @glaze_surface_sunken; }}
 /* Login screen: a distribution greeter without a background is black. */
 .fs-thumb-frame.fs-thumb-black {{ background-color: #000000; }}
+/* Miniature of LightDM GTK greeter's default look: dark top bar, white box. */
+.fs-greeter-bar {{ background-color: #2e2e2e; min-height: 4px; }}
+.fs-greeter-box {{ background-color: #ffffff; border-radius: 2px; padding: 5px 6px; }}
+.fs-greeter-avatar {{ background-color: #dfe6f0; border-radius: 999px; min-width: 12px; min-height: 12px; }}
+.fs-greeter-field {{ border: 1px solid #3584e4; border-radius: 1px; min-width: 26px; min-height: 4px; }}
+.fs-greeter-user {{ background-color: #ececec; border-radius: 1px; min-width: 26px; min-height: 4px; }}
 
 /* Scrollbars: thin ink rails */
 scrollbar {{ background: none; border: none; }}
