@@ -77,7 +77,7 @@ fn distro_name() -> String {
     os_value("NAME").unwrap_or_else(|| "System".into())
 }
 
-fn tile(app: &App, title: &str, image: Option<PathBuf>, logo: Option<String>, selected: bool) -> gtk::Button {
+fn tile(app: &App, title: &str, image: Option<PathBuf>, selected: bool) -> gtk::Button {
     let b = gtk::Button::new();
     b.add_css_class("fs-tile");
     if selected {
@@ -100,30 +100,12 @@ fn tile(app: &App, title: &str, image: Option<PathBuf>, logo: Option<String>, se
             load_thumb(app, p, &pic);
             pic.upcast()
         }
-        // No background configured: the greeter shows its default plain
-        // black screen, so show the distribution's own logo on black.
+        // No background configured: the greeter's stock look, a white login
+        // box on black under a dark top bar. Drawn, so it never shows
+        // anything the real screen doesn't.
         None => {
-            let os = glaze_common::brand::OsRelease::load();
-            let art = glaze_common::brand::find_distro_art(&os, &|p| p.is_file());
-            match art.as_ref().and_then(|a| a.pick(true)) {
-                Some(img) => {
-                    let pic = gtk::Picture::for_filename(&img.path);
-                    pic.set_can_shrink(true);
-                    pic.set_content_fit(gtk::ContentFit::ScaleDown);
-                    pic.set_margin_start(36);
-                    pic.set_margin_end(36);
-                    pic.set_margin_top(30);
-                    pic.set_margin_bottom(30);
-                    frame.add_css_class("fs-thumb-black");
-                    pic.upcast()
-                }
-                None => {
-                    let img = gtk::Image::from_icon_name(logo.as_deref().unwrap_or("computer"));
-                    img.set_pixel_size(48);
-                    frame.add_css_class("fs-thumb-black");
-                    img.upcast()
-                }
-            }
+            frame.add_css_class("fs-thumb-black");
+            greeter_mock().upcast()
         }
     };
     thumb.add_css_class("fs-thumb");
@@ -139,6 +121,31 @@ fn tile(app: &App, title: &str, image: Option<PathBuf>, logo: Option<String>, se
         "Login screen: {title}"
     ))]);
     b
+}
+
+fn greeter_mock() -> gtk::Box {
+    let screen = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    bar.add_css_class("fs-greeter-bar");
+    screen.append(&bar);
+    let login = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+    login.add_css_class("fs-greeter-box");
+    login.set_halign(gtk::Align::Center);
+    login.set_valign(gtk::Align::Center);
+    login.set_vexpand(true);
+    let avatar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    avatar.add_css_class("fs-greeter-avatar");
+    avatar.set_valign(gtk::Align::Center);
+    login.append(&avatar);
+    let fields = gtk::Box::new(gtk::Orientation::Vertical, 3);
+    for class in ["fs-greeter-user", "fs-greeter-field"] {
+        let f = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        f.add_css_class(class);
+        fields.append(&f);
+    }
+    login.append(&fields);
+    screen.append(&login);
+    screen
 }
 
 fn select(tiles: &[(gtk::Button, &'static str)], id: &str) {
@@ -182,8 +189,8 @@ pub fn build(app: &App) -> gtk::Widget {
     let glaze_on = Path::new(OVERRIDE).is_file();
     let bg = distro_background();
     let tiles: Vec<(gtk::Button, &'static str)> = vec![
-        (tile(app, &distro_name(), bg, os_value("LOGO"), !glaze_on), "default"),
-        (tile(app, "Glaze", Some(PathBuf::from(GLAZE_PREVIEW)), None, glaze_on), "glaze"),
+        (tile(app, &distro_name(), bg, !glaze_on), "default"),
+        (tile(app, "Glaze", Some(PathBuf::from(GLAZE_PREVIEW)), glaze_on), "glaze"),
     ];
     for (b, id) in &tiles {
         row.append(b);
