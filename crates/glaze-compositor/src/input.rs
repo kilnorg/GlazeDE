@@ -12,7 +12,7 @@ use smithay::backend::input::{
     KeyState, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
 };
 use smithay::desktop::{layer_map_for_output, WindowSurfaceType};
-use smithay::input::keyboard::{keysyms, FilterResult, Keysym};
+use smithay::input::keyboard::{keysyms, FilterResult, Keycode, Keysym, KeysymHandle};
 use smithay::input::pointer::{
     AxisFrame, ButtonEvent, CursorIcon, CursorImageStatus, Focus, GestureHoldBeginEvent,
     GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent, GesturePinchUpdateEvent,
@@ -79,6 +79,34 @@ pub fn key_of(sym: Keysym) -> Option<Key> {
             }
         }
     })
+}
+
+fn shortcut_keys(handle: &KeysymHandle<'_>, mods: Mods) -> impl Iterator<Item = Key> {
+    let raw = handle.raw_syms();
+    let is_latin_letter = |sym: Keysym| sym.key_char().is_some_and(|c| c.is_ascii_alphabetic());
+    let fallback = ((mods.super_ || (mods.ctrl && mods.alt))
+        && !raw.iter().copied().any(is_latin_letter))
+    .then(|| {
+        let key = handle
+            .raw_latin_sym_or_raw_current_sym()
+            .filter(|&sym| is_latin_letter(sym))
+            .and_then(key_of)
+            .or_else(|| {
+                glaze_common::keyboard::shortcut_letter(handle.raw_code().raw()).map(Key::Char)
+            })?;
+        let xkb = handle.xkb().lock().ok()?;
+        let layout = xkb.active_layout();
+        // A letter already available in this group keeps its own position, as
+        // on Dvorak, where a US letter position can produce punctuation.
+        let has_letter = (8..=255).any(|code| {
+            xkb.raw_syms_for_key_in_layout(Keycode::new(code), layout)
+                .iter()
+                .any(|sym| key_of(*sym).is_some_and(|mapped| mapped == key))
+        });
+        (!has_letter).then_some(key)
+    })
+    .flatten();
+    raw.into_iter().filter_map(key_of).chain(fallback)
 }
 
 /// Compositor bindings that mirror the Sway session's keys (sway.conf and
@@ -212,11 +240,8 @@ fn on_key<B: InputBackend>(state: &mut State, event: B::KeyboardKeyEvent) {
                 // A dead locker can be replaced with Super+L.
                 let locker_alive = state.lock_surfaces.iter().any(|(_, s)| s.alive());
                 if !locker_alive
-                    && m.super_
-                    && handle
-                        .raw_syms()
-                        .iter()
-                        .any(|s| key_of(*s) == Some(Key::Char('l')))
+                    && shortcut_keys(&handle, m)
+                        .any(|key| comp_binding(m, &key) == Some(CompAction::Lock))
                 {
                     state.suppressed_keys.push(keycode);
                     return FilterResult::Intercept(KeyAction::Comp(CompAction::Lock));
@@ -243,16 +268,14 @@ fn on_key<B: InputBackend>(state: &mut State, event: B::KeyboardKeyEvent) {
                     (sym - keysyms::KEY_XF86Switch_VT_1 + 1) as i32,
                 ));
             }
-            for sym in handle.raw_syms() {
-                if let Some(key) = key_of(sym) {
-                    if let Some(action) = comp_binding(m, &key) {
-                        state.suppressed_keys.push(keycode);
-                        return FilterResult::Intercept(KeyAction::Comp(action));
-                    }
-                    if let Some(action) = state.wm.action_for(m, &key) {
-                        state.suppressed_keys.push(keycode);
-                        return FilterResult::Intercept(KeyAction::Wm(action));
-                    }
+            for key in shortcut_keys(&handle, m) {
+                if let Some(action) = comp_binding(m, &key) {
+                    state.suppressed_keys.push(keycode);
+                    return FilterResult::Intercept(KeyAction::Comp(action));
+                }
+                if let Some(action) = state.wm.action_for(m, &key) {
+                    state.suppressed_keys.push(keycode);
+                    return FilterResult::Intercept(KeyAction::Wm(action));
                 }
             }
             FilterResult::Forward
@@ -344,14 +367,19 @@ pub fn under(state: &State, pos: Point<f64, Logical>) -> Option<Under> {
     let map = layer_map_for_output(output);
     let layer_hit = |layers: &[Layer]| -> Option<Under> {
         for layer in layers {
-            if let Some(l) = map.layer_under(*layer, pos - output_geo.loc.to_f64()) {
-                let geo = map.layer_geometry(l)?;
-                let rel = pos - output_geo.loc.to_f64() - geo.loc.to_f64();
-                if let Some((surface, loc)) = l.surface_under(rel, WindowSurfaceType::ALL) {
-                    return Some(Under::Surface(
-                        surface,
-                        (loc + geo.loc + output_geo.loc).to_f64(),
-                    ));
+            // A popover stays interactive above the transparent dismiss layer.
+            for kind in [
+                WindowSurfaceType::POPUP | WindowSurfaceType::SUBSURFACE,
+                WindowSurfaceType::TOPLEVEL | WindowSurfaceType::SUBSURFACE,
+            ] {
+                for l in map.layers_on(*layer).rev() {
+                    let Some(geo) = map.layer_geometry(l) else {
+                        continue;
+                    };
+                    let origin = (geo.loc + output_geo.loc).to_f64();
+                    if let Some((surface, loc)) = l.surface_under(pos - origin, kind) {
+                        return Some(Under::Surface(surface, loc.to_f64() + origin));
+                    }
                 }
             }
         }
@@ -607,6 +635,8 @@ fn on_button<B: InputBackend>(state: &mut State, event: B::PointerButtonEvent) {
                 {
                     if state.wm.focused() != Some(id.as_str()) {
                         state.activate_window(&id);
+                    } else {
+                        state.restore_window_keyboard_focus();
                     }
                 } else {
                     focus_layer_if_interactive(state, &root, serial);

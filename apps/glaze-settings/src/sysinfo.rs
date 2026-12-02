@@ -644,7 +644,7 @@ pub enum NetTool {
     Ip,
 }
 
-pub fn probe_network() -> Option<(NetTool, Vec<Link>, Option<bool>)> {
+pub fn probe_network() -> Option<(NetTool, Vec<Link>)> {
     let addrs = run("ip", &["-j", "addr"], T)
         .map(|j| parse_ip_addr(&j))
         .unwrap_or_default();
@@ -659,13 +659,12 @@ pub fn probe_network() -> Option<(NetTool, Vec<Link>, Option<bool>)> {
                 l.addresses = a.addresses.clone();
             }
         }
-        let wifi = run("nmcli", &["radio", "wifi"], T).map(|s| s.trim() == "enabled");
-        return Some((NetTool::Nmcli, links, wifi));
+        return Some((NetTool::Nmcli, links));
     }
     if addrs.is_empty() {
         None
     } else {
-        Some((NetTool::Ip, addrs, None))
+        Some((NetTool::Ip, addrs))
     }
 }
 

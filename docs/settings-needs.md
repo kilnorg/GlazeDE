@@ -141,8 +141,8 @@ snap-bottom, move-left, move-right, toggle-tiling, toggle-tiling-global,
 minimize, cycle-windows, cycle-windows-back, launcher, next-workspace,
 prev-workspace, switch-workspace, move-to-workspace, terminal, fullscreen,
 exit-session. Chord syntax = `glaze_wm::keybindings::Binding::parse`.
-Defaults and conflict rules: `apps/glaze-settings/src/keys.rs`
-(`keys::effective`, `keys::conflicts`).
+Settings currently lists the built-in Glaze shortcuts in Windows → Advanced.
+The reference lives in `apps/glaze-settings/src/keys.rs`.
 Requests: B builds `Keymap` from this table over `Keymap::default_glaze`
 (needs `WmAction` for terminal/fullscreen/exit or a separate exec table);
 A generates a Sway `bindsym` include (e.g. `~/.config/glaze/keybindings.sway`,

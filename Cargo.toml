@@ -28,7 +28,7 @@ exclude = ["apps/glaze-shell", "apps/glaze-settings"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 authors = ["Glaze contributors"]
 
 [workspace.dependencies]
@@ -41,3 +41,9 @@ toml = "0.8"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# Smithay 0.7.0 plus a backport of upstream ed563d936 (layer surfaces: skip
+# the pre-commit check after the role is destroyed). Drop when moving to a
+# Smithay release that contains it. See vendor/smithay/GLAZE-PATCH.md.
+[patch.crates-io]
+smithay = { path = "vendor/smithay" }

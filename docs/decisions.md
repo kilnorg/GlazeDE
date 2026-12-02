@@ -114,8 +114,8 @@ The user can overturn any of these; each is a config value unless noted.
 | Hover card | Titles, minimised state and close per window; no thumbnails until a screencopy path exists. | `panel_ui.rs` |
 | Motion | `motion.style = smooth` (critically damped springs, no overshoot), `snappy` (0.65x), `off`; `motion.speed` 0.25-4. `stop-motion` is accepted but behaves as smooth for now. Reduced motion (config or GTK `gtk-enable-animations`) makes everything instant. | `motion.rs`, `anim.rs` |
 | Auto-hide | `always` and `smart` both slide the bar off-edge leaving 3 px; `smart` has no overlap detection yet. | `shell.rs` |
-| Start menu | Paper card 420 x 540, 5 pinned columns, anchored to the Start button, power row with inline confirmation for log out / restart / shut down. Recent apps in `~/.local/state/glaze/recent-apps`. | `launcher.rs`, `startmenu.rs` |
-| Start button mark | Agent C's ink `start` (Kiln arches) glyph plus serif "Glaze"; the menu header uses `kiln-symbol-small` (copied into `apps/glaze-shell/resources/`). | `panel_ui.rs`, `icons.rs` |
+| Launcher | Paper card 420 x 540, 5 pinned columns, anchored to the Launcher button, power row with inline confirmation for log out / restart / shut down. Recent apps in `~/.local/state/glaze/recent-apps`. | `launcher.rs`, `startmenu.rs` |
+| Launcher button mark | Agent C's ink `start` (Kiln arches) glyph plus serif "Glaze"; the menu header uses `kiln-symbol-small` (copied into `apps/glaze-shell/resources/`). | `panel_ui.rs`, `icons.rs` |
 | Live redeploy | `scripts/vm/redeploy.sh` (and `sync-build.sh --install`) restart `glaze-service` and `glaze-shell` inside the running tty1 session via `scripts/vm/restart-live.sh`. | `scripts/vm/` |
 
 ## Agent A defaults, polish pass 2 (2026-11-12)
@@ -141,7 +141,7 @@ Chosen autonomously under the "no questions, pick sensible defaults" brief; the 
 
 | Topic | Default chosen | Where |
 |---|---|---|
-| Structure | Windows 2000 Control Panel grouping in a sidebar: Personalise (Appearance, Wallpaper, Animation), Desktop (Taskbar, Start menu, Windows), System (Displays, Sound, Network, Power, Default apps, About). Header: Undo, Reset section, Import theme, Export theme; search in the sidebar. | `apps/glaze-settings/src/catalog.rs`, `ui/mod.rs` |
+| Structure | Windows 2000 Control Panel grouping in a sidebar: Personalise (Appearance, Wallpaper, Animation), Desktop (Taskbar, Launcher, Windows), System (Displays, Sound, Network, Power, Default apps, About). Header: Undo, Reset section, Import theme, Export theme; search in the sidebar. | `apps/glaze-settings/src/catalog.rs`, `ui/mod.rs` |
 | Saving | Every control saves at once (no Apply button), except Displays, which has Apply plus a 15 s revert-or-keep check. Writes are `toml_edit` in-place edits, so comments, key order and unknown keys survive, and atomic (temp file + rename). One backup of both files per session and before every destructive action, under `~/.local/state/glaze/settings-backups/` (newest 10 kept). | `store.rs` |
 | Keys the shell does not read yet | Saved to the sidecar `~/.config/glaze/settings.toml` and labelled "saved only" in the UI; listed as requests in `docs/settings-needs.md`. | `store.rs`, `docs/settings-needs.md` |
 | Live apply | The file is the contract: the shell watches `~/.config/glaze/` and reloads. Settings sends no extra signal. Settings itself watches the same directory, so the window follows changes made elsewhere (shell pin edits, `--set`, an editor). | `ui/mod.rs::watch_config` |
@@ -206,7 +206,7 @@ Chosen autonomously under the "no questions, pick sensible defaults" brief.
 
 | Topic | Default chosen | Where |
 |---|---|---|
-| Start button text | "Start" next to the arch mark (user request), `panel.start_label` (empty = mark only), live-reloadable with the rest of `[panel]`. | `config.rs`, `panel_ui.rs` |
+| Launcher button text | "Start" next to the arch mark (user request), `panel.start_label` (empty = mark only), live-reloadable with the rest of `[panel]`. | `config.rs`, `panel_ui.rs` |
 | Log Off row | "Log Off <full name>..." only when the account has a GECOS full name that differs from the login; otherwise plain "Log Off...". | `classic_menu.rs` |
 | Legacy names | glaze-session copies `~/.config/fede`, `~/.local/share/fede`, `~/.local/state/fede` to the `glaze` names once (old dirs kept) and maps `session-backend = fede` to `glaze`. `glaze-colour-scheme` mirrors the scheme into `~/.config/fede/colour-scheme` while kiln apps built before the rename still read it. | `paths::migrate_legacy_dirs`, `glaze-colour-scheme` |
 | Taskbar polish | Clock pill 4 px shorter than controls (no edge contact); warm low-opacity top rule; pinned launchers on a faint paper plate with a terracotta running mark; bar grain at 45 % intensity, half-size tile; tray well and toggle on a darker paper with a firmer hairline. | `css.rs`, `shell.rs` |

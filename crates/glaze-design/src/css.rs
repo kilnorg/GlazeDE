@@ -516,10 +516,10 @@ impl ThemeTokens {
         css.push_str(&format!(
             ".glaze-nav-bar {{\n  background-color: @glaze_panel;\n  color: @glaze_text_primary;\n  \
              border-top: {sw} solid @glaze_border;\n  font-family: {ui};\n  font-size: {fs:.2}pt;\n}}\n\
-             .glaze-nav-button {{\n  min-width: {touch}px;\n  min-height: {touch}px;\n  border-radius: {mr}px;\n  \
-             background-color: transparent;\n  color: @glaze_text_secondary;\n  transition: background-color {micro}ms {ease};\n}}\n\
-             .glaze-nav-button:hover {{ background-color: @glaze_surface_sunken; }}\n\
-             .glaze-nav-button:active,\n.glaze-nav-button.glaze-open {{ background-color: @glaze_accent; color: @glaze_accent_text; }}\n\
+             button.glaze-nav-button {{\n  min-width: {touch}px;\n  min-height: {touch}px;\n  border-radius: {mr}px;\n  \
+             background-color: transparent; background-image: none; border-color: transparent; box-shadow: none;\n  color: @glaze_text_primary;\n  transition: background-color {micro}ms {ease};\n}}\n\
+             button.glaze-nav-button:hover {{ background-color: @glaze_surface_sunken; }}\n\
+             button.glaze-nav-button:active,\nbutton.glaze-nav-button.glaze-open {{ background-color: @glaze_accent; color: @glaze_accent_text; }}\n\
              .glaze-app-grid {{\n  background-color: @glaze_surface;\n  color: @glaze_text_primary;\n  font-family: {ui};\n  padding: {pad}px;\n}}\n\
              .glaze-app-grid-search {{\n  min-height: {touch}px;\n  border-radius: {mr}px;\n  background-color: @glaze_surface_sunken;\n  \
              color: @glaze_text_primary;\n  padding: 0 16px;\n}}\n\
@@ -588,6 +588,11 @@ impl ThemeTokens {
              transition: background-color {micro}ms {ease}; }}\n\
              .glaze-start-pane button.glaze-rail-item:hover {{ background-color: alpha(@glaze_ink, 0.08); }}\n\
              .glaze-start-list {{ padding: 6px 4px; }}\n\
+             .glaze-start-search {{ padding: 16px; }}\n\
+             .glaze-start-search list {{ background: none; color: @glaze_text_primary; }}\n\
+             .glaze-start-search row {{ min-height: 36px; padding: 0 10px; }}\n\
+             .glaze-start-search row:hover {{ background-color: alpha(@glaze_ink, 0.08); }}\n\
+             .glaze-start-search row:selected {{ background-color: @glaze_accent_soft; color: @glaze_accent_soft_text; }}\n\
              .glaze-start-pane button.glaze-start-letter {{ min-height: 30px; min-width: 30px; padding: 0 10px; \
              border-radius: 0; font-weight: {weight}; color: @glaze_text_primary; }}\n\
              .glaze-start-pane button.glaze-start-letter:hover {{ background-color: alpha(@glaze_ink, 0.08); }}\n\

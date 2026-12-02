@@ -302,7 +302,7 @@ mod tests {
         let en = source_catalog();
         assert_eq!(en.locale, SOURCE_LOCALE);
         assert!(!en.is_empty());
-        assert_eq!(en.get("panel.start"), "Start");
+        assert_eq!(en.get("panel.start"), "Launcher");
     }
 
     #[test]
@@ -318,7 +318,7 @@ mod tests {
     #[test]
     fn catalog_for_unknown_language_is_english_equivalent() {
         let xx = catalog_for("zz_ZZ");
-        assert_eq!(xx.get("panel.start"), "Start");
+        assert_eq!(xx.get("panel.start"), "Launcher");
         assert_eq!(xx.get("panel.show_desktop"), "Show Desktop");
     }
 }

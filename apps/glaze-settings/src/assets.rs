@@ -25,6 +25,10 @@ pub const ICONS: &[(&str, &str)] = &[
     ("display", include_str!("../resources/icons/display.svg")),
     ("about", include_str!("../resources/icons/about.svg")),
     ("keyboard", include_str!("../resources/icons/keyboard.svg")),
+    (
+        "bluetooth",
+        include_str!("../resources/icons/bluetooth.svg"),
+    ),
     ("undo", include_str!("../resources/icons/undo.svg")),
     ("import", include_str!("../resources/icons/import.svg")),
     ("export", include_str!("../resources/icons/export.svg")),

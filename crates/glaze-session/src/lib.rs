@@ -27,7 +27,12 @@ impl SessionPlan {
         let sid = session_id.unwrap_or_else(|| format!("glaze-{}", std::process::id()));
 
         // Session identity — consumed by portals, systemd and app toolkits.
-        vars.insert("XDG_CURRENT_DESKTOP".into(), "Glaze".into());
+        let desktop = if backend == "sway" {
+            "Glaze-Sway:Glaze"
+        } else {
+            "Glaze"
+        };
+        vars.insert("XDG_CURRENT_DESKTOP".into(), desktop.into());
         vars.insert("XDG_SESSION_DESKTOP".into(), "glaze".into());
         vars.insert("XDG_SESSION_TYPE".into(), "wayland".into());
         vars.insert("XDG_SESSION_CLASS".into(), "user".into());
@@ -80,6 +85,9 @@ pub struct Component {
     pub args: Vec<String>,
     /// Restart the component if it exits unexpectedly.
     pub respawn: bool,
+    /// With `respawn`: restart only after a failed exit (non-zero status or a
+    /// signal), so a deliberate clean exit stays down.
+    pub respawn_only_on_failure: bool,
     /// This component creates the Wayland display later components need:
     /// the supervisor waits for its socket and exports `WAYLAND_DISPLAY`.
     pub provides_wayland: bool,
@@ -96,6 +104,7 @@ impl Component {
             program: program.into(),
             args: Vec::new(),
             respawn: true,
+            respawn_only_on_failure: false,
             provides_wayland: false,
             provides_swaysock: false,
         }
@@ -120,6 +129,13 @@ impl Component {
 
     pub fn no_respawn(mut self) -> Self {
         self.respawn = false;
+        self
+    }
+
+    /// Restart (up to the supervisor's cap) only when the component fails.
+    pub fn respawn_on_failure(mut self) -> Self {
+        self.respawn = true;
+        self.respawn_only_on_failure = true;
         self
     }
 }
@@ -170,7 +186,10 @@ pub fn default_components_with(
             .with_args(["--serve".to_string()])
             .no_respawn(),
     );
-    comps.push(Component::new("glaze-shell", "glaze-shell").no_respawn());
+    // The shell owns the taskbar and desktop: if it crashes (for example the
+    // compositor kills it for a protocol error), bring it back instead of
+    // leaving the session without a panel.
+    comps.push(Component::new("glaze-shell", "glaze-shell").respawn_on_failure());
     comps
 }
 
@@ -291,10 +310,26 @@ pub fn activation_env_args(env: &[(String, String)]) -> Vec<String> {
     args
 }
 
+/// A `systemd --user` manager runs for this session (`$XDG_RUNTIME_DIR/systemd`).
+fn systemd_user_running(env: &[(String, String)]) -> bool {
+    env.iter()
+        .rev()
+        .find(|(k, _)| k == "XDG_RUNTIME_DIR")
+        .map(|(_, v)| v.clone())
+        .or_else(|| std::env::var("XDG_RUNTIME_DIR").ok())
+        .is_some_and(|dir| std::path::Path::new(&dir).join("systemd").is_dir())
+}
+
 /// Best effort: run `dbus-update-activation-environment` with
 /// [`activation_env_args`], giving up after 5 s. Every outcome is logged.
 fn update_activation_environment(env: &[(String, String)]) {
-    let args = activation_env_args(env);
+    let mut args = activation_env_args(env);
+    // OpenRC systems (KediLinux) have no systemd user manager; `--systemd` would
+    // make the helper fail there, so update only the D-Bus activation environment.
+    let systemd_user = systemd_user_running(env);
+    if !systemd_user {
+        args.retain(|a| a != "--systemd");
+    }
     let mut child = match Command::new("dbus-update-activation-environment")
         .args(&args)
         .stdin(Stdio::null())
@@ -312,8 +347,29 @@ fn update_activation_environment(env: &[(String, String)]) {
             Ok(Some(status)) if status.success() => {
                 eprintln!(
                     "[glaze-session] activation environment updated: {}",
-                    args[1..].join(" ")
+                    args.iter()
+                        .filter(|a| *a != "--systemd")
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(" ")
                 );
+                if !systemd_user {
+                    return;
+                }
+                // Start after importing the display so the first app does not
+                // have to wait for the portal. This also retries any request
+                // made before the graphical session was ready.
+                let _ = Command::new("systemctl")
+                    .args([
+                        "--user",
+                        "--no-block",
+                        "start",
+                        "xdg-desktop-portal.service",
+                    ])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status();
                 return;
             }
             Ok(Some(status)) => {
@@ -516,7 +572,10 @@ impl Supervisor {
                             ),
                         }
                     }
-                    if spec.provides_wayland && self.update_activation_env {
+                    if spec.provides_wayland
+                        && self.update_activation_env
+                        && self.env.iter().any(|(key, _)| key == "WAYLAND_DISPLAY")
+                    {
                         update_activation_environment(&self.env);
                     }
                     self.running.push(Running {
@@ -618,7 +677,15 @@ impl Supervisor {
                     events.push((r.spec.name.clone(), status));
                     r.last_exit = Some(status);
                     r.child = None;
-                    if r.spec.respawn && r.restarts < self.max_restarts {
+                    let wanted =
+                        r.spec.respawn && (!r.spec.respawn_only_on_failure || !status.success());
+                    if wanted && r.restarts < self.max_restarts {
+                        eprintln!(
+                            "glaze-session: restarting '{}' ({}/{})",
+                            r.spec.name,
+                            r.restarts + 1,
+                            self.max_restarts
+                        );
                         if let Ok(new_child) = spawn_child(&r.spec, &self.env) {
                             r.child = Some(new_child);
                             r.restarts += 1;
@@ -713,7 +780,7 @@ mod tests {
 
     #[test]
     fn plan_sets_wayland_session_identity() {
-        let plan = SessionPlan::build(Some("glaze-test-1".into()), "sway");
+        let plan = SessionPlan::build(Some("glaze-test-1".into()), "glaze");
         assert_eq!(plan.vars.get("XDG_CURRENT_DESKTOP").unwrap(), "Glaze");
         assert_eq!(plan.vars.get("XDG_SESSION_TYPE").unwrap(), "wayland");
         assert_eq!(plan.vars.get("XDG_SESSION_DESKTOP").unwrap(), "glaze");
@@ -736,7 +803,7 @@ mod tests {
     fn export_shell_contains_key_values() {
         let plan = SessionPlan::build(Some("s".to_string()), "sway");
         let s = plan.to_export_shell();
-        assert!(s.contains("export XDG_CURRENT_DESKTOP='Glaze'"));
+        assert!(s.contains("export XDG_CURRENT_DESKTOP='Glaze-Sway:Glaze'"));
     }
 
     #[test]
@@ -951,5 +1018,53 @@ mod tests {
         assert_eq!(status.len(), 1);
         assert!(status[0].restarts >= 1, "respawn should have happened");
         sup.stop_all();
+    }
+
+    #[cfg(unix)]
+    fn observe_one_exit(comp: Component) -> u32 {
+        let mut sup = Supervisor::new();
+        assert!(sup.start(vec![comp]).is_empty());
+        let mut observed = 0;
+        for _ in 0..100 {
+            observed += sup.poll().len();
+            if observed >= 1 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(observed >= 1, "expected to observe the probe exiting");
+        let restarts = sup.status()[0].restarts;
+        sup.stop_all();
+        restarts
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn respawn_on_failure_restarts_a_failed_component() {
+        let comp = Component::new("probe", "false").respawn_on_failure();
+        assert!(
+            observe_one_exit(comp) >= 1,
+            "a failed exit must be restarted"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn respawn_on_failure_leaves_a_clean_exit_down() {
+        let comp = Component::new("probe", "true").respawn_on_failure();
+        assert_eq!(
+            observe_one_exit(comp),
+            0,
+            "a clean exit must not be restarted"
+        );
+    }
+
+    #[test]
+    fn shell_is_restarted_only_on_failure() {
+        let shell = default_components("glaze")
+            .into_iter()
+            .find(|c| c.name == "glaze-shell")
+            .expect("glaze-shell component");
+        assert!(shell.respawn && shell.respawn_only_on_failure);
     }
 }

@@ -334,6 +334,9 @@ pub struct MotionConfig {
     pub style: MotionStyle,
     /// Speed multiplier 0.25..=4 (2 = twice as fast).
     pub speed: f64,
+    /// Amount of movement used in native window animations.
+    #[serde(deserialize_with = "deserialize_motion_intensity")]
+    pub intensity: String,
     /// Log animation frame times to stderr (for performance checks).
     pub log_frame_times: bool,
 }
@@ -343,9 +346,17 @@ impl Default for MotionConfig {
         MotionConfig {
             style: MotionStyle::Smooth,
             speed: 1.0,
+            intensity: "normal".into(),
             log_frame_times: true,
         }
     }
+}
+
+fn deserialize_motion_intensity<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<String, D::Error> {
+    let value = toml::Value::deserialize(deserializer)?;
+    Ok(value.as_str().unwrap_or("normal").to_owned())
 }
 
 /// The taskbar (`[panel]`). Every field is user-settable and validated by
@@ -389,7 +400,7 @@ pub struct PanelConfig {
     pub show_task_view: bool,
     /// Classic bar: show window titles next to the icons (off = icons only).
     pub bar_labels: bool,
-    /// Start button text next to the arch mark (default "Start"; empty =
+    /// Start button text next to the arch mark (default "Launcher"; empty =
     /// mark only).
     pub start_label: String,
     pub start_label_style: StartLabelStyle,
@@ -423,7 +434,7 @@ impl Default for PanelConfig {
             show_search: true,
             show_task_view: true,
             bar_labels: false,
-            start_label: "Start".into(),
+            start_label: "Launcher".into(),
             start_label_style: StartLabelStyle::Sans,
             start_label_weight: 600,
             monitors: Default::default(),
@@ -684,6 +695,14 @@ impl Default for BrandingConfig {
     }
 }
 
+/// An empty layout follows the system keyboard settings.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeyboardConfig {
+    pub layout: String,
+    pub variant: String,
+}
+
 /// The complete Glaze configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -697,6 +716,7 @@ pub struct GlazeConfig {
     pub shell: ShellConfig,
     pub motion: MotionConfig,
     pub branding: BrandingConfig,
+    pub keyboard: KeyboardConfig,
 }
 
 impl Default for GlazeConfig {
@@ -711,6 +731,7 @@ impl Default for GlazeConfig {
             shell: ShellConfig::default(),
             motion: MotionConfig::default(),
             branding: BrandingConfig::default(),
+            keyboard: KeyboardConfig::default(),
         }
     }
 }
@@ -833,7 +854,7 @@ mod tests {
                 .unwrap();
         assert_eq!(p.panel.start_label_style, StartLabelStyle::Serif);
         assert_eq!(p.panel.start_label_weight, 500);
-        assert_eq!(GlazeConfig::default().panel.start_label, "Start");
+        assert_eq!(GlazeConfig::default().panel.start_label, "Launcher");
     }
 
     #[test]
@@ -905,4 +926,10 @@ mod tests {
         }
         assert_eq!(ThemeKind::parse("nope"), None);
     }
+}
+#[test]
+fn malformed_motion_intensity_keeps_other_settings() {
+    let config: GlazeConfig = toml::from_str("[motion]\nintensity = false\nspeed = 1.5").unwrap();
+    assert_eq!(config.motion.intensity, "normal");
+    assert_eq!(config.motion.speed, 1.5);
 }

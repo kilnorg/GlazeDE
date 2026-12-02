@@ -49,7 +49,7 @@ Missing / unverified:
 - M: Action Centre / quick settings flyout: Wi-Fi, Bluetooth, volume, brightness, night light, power mode (`power-profiles-daemon`, `brightnessctl`, `network-manager` already in image), plus notification history (notifications.rs exists; history unverified). Calendar flyout from clock (S-M, verify).
 - M: tray: StatusNotifierItem host (`tray.rs` exists, verify SNI support for Discord/Steam/Dropbox style icons; Win users live in the tray). Hidden-icons overflow chevron (S).
 - S: window list "Taskbar settings" page in glaze-settings (position, combine buttons, small icons).
-- Start menu: all-apps list, pinned grid, Power menu with Shut down/Restart/Sleep/Hibernate/Log off. Mostly in `start_pane.rs`; verify power row and "Lock" there.
+- Launcher: all-apps list, pinned grid, Power menu with Shut down/Restart/Sleep/Hibernate/Log off. Mostly in `start_pane.rs`; verify power row and "Lock" there.
 Risks: SNI needs `libayatana-appindicator` for apps that only speak legacy XEmbed tray (XWayland apps like old Wine tray icons: Wine tray under Wayland needs a bridge; known pain).
 Acceptance: VM screenshots per item into `docs/screens/switcher/`; `swaymsg` checks for Show desktop; tray test with a `StatusNotifierItem` sample and with `steam` (x86).
 
@@ -114,7 +114,7 @@ Components: `kiln-winrun` (small launcher script plus GTK dialog), MIME handler 
 Flow ("open .exe"):
 1. Dialog: "This is a Windows program. Kiln can run many of them. [Run in new app space] [Run in existing: <list>] [Install to Kiln Store list] [Cancel]". Plain warning: Windows programs can contain viruses; only run from trusted sources. Scan with ClamAV on demand (optional, S).
 2. Create prefix `~/.local/share/kiln/windows/<app-name>/` (wine prefix per app, 64-bit by default, 32-bit when installer demands), pick a runner, apply recipes (dotnet, vcredist, dxvk, vkd3d) through Bottles dependency list or winetricks.
-3. After install create a Kiln Start menu entry (`.desktop` generated from the Wine Start menu) with icon extracted by `wrestool`/`icoutils`.
+3. After install create a Kiln Launcher entry (`.desktop` generated from the Wine Launcher) with icon extracted by `wrestool`/`icoutils`.
 4. Uninstall: Kiln Store > Windows apps > Remove (deletes the prefix, one click, asks about saved data).
 5. `.msi` via `msiexec`; `.bat` via `wineconsole`; `.lnk` resolved.
 x86_64: native. arm64: translation layer (FEX/Box64 + Bottles ARM64 test builds); show "experimental, may be slow" banner and an honest "does not run: 32-bit/anti-cheat/DRM" list.

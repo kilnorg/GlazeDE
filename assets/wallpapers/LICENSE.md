@@ -8,5 +8,4 @@ and colours defined in that script; the paper grain is generated noise, not a
 scan. No third-party images, fonts, icon packs or illustrations are used, and
 nothing is derived from Anthropic, Microsoft or any other party's artwork.
 
-Licence: **MIT OR Apache-2.0**, at your option, the same as the rest of the
-repository (see `LICENSE-MIT` and `LICENSE-APACHE` at the repository root).
+See the [MIT licence](../../LICENSE-MIT).

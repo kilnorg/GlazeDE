@@ -1,0 +1,120 @@
+/* GlazeDE login screen (lightdm-gtk-greeter, GTK 3).
+ * Dark Glaze Clay: warm charcoal paper, hairline borders, hard offset
+ * shadows, terracotta for the one primary action. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color glaze_canvas #1F1E1C;
+@define-color glaze_panel #2B2926;
+@define-color glaze_surface #2F2C29;
+@define-color glaze_sunken #24221F;
+@define-color glaze_border #4A4640;
+@define-color glaze_text #F3EFE6;
+@define-color glaze_text_secondary #B3AC9F;
+@define-color glaze_accent #D97757;
+@define-color glaze_accent_text #1C1B19;
+@define-color glaze_focus #E8997B;
+@define-color glaze_danger #EE8A7C;
+
+* {
+  font-family: "Noto Sans", "DejaVu Sans", sans-serif;
+  -gtk-outline-radius: 5px;
+  outline-color: alpha(@glaze_focus, 0.8);
+}
+
+/* Top bar: the Glaze taskbar's colours and hairline. */
+#panel_window,
+#panel_window.background,
+#panel_window.osd {
+  background-color: @glaze_panel;
+  background-image: none;
+  font-weight: normal;
+  color: @glaze_text;
+  border-bottom: 1px solid @glaze_border;
+}
+#panel_window menubar,
+#panel_window menubar > menuitem {
+  background: transparent;
+  color: @glaze_text;
+  border: none;
+  box-shadow: none;
+  padding: 2px 8px;
+}
+#panel_window menubar > menuitem:hover {
+  background: alpha(@glaze_text, 0.08);
+  border-radius: 5px;
+}
+#panel_window label { color: @glaze_text; font-weight: normal; }
+
+menu, .menu, popover {
+  background: @glaze_surface;
+  color: @glaze_text;
+  border: 1px solid @glaze_border;
+}
+menu menuitem:hover { background: alpha(@glaze_accent, 0.25); }
+
+/* The sign-in card. */
+#login_window {
+  background: @glaze_surface;
+  color: @glaze_text;
+  border: 1px solid @glaze_border;
+  border-radius: 5px;
+  box-shadow: 3px 3px 0 0 rgba(14, 11, 8, 0.45);
+}
+#content_frame { padding: 28px 32px 12px 32px; }
+#buttonbox_frame {
+  padding: 4px 32px 28px 32px;
+  background: transparent;
+  border: none;
+}
+#login_window label { color: @glaze_text; }
+#login_window button label { color: inherit; }
+#login_window #message_label,
+#login_window #prompt_label { color: @glaze_text_secondary; }
+
+#login_window entry,
+#login_window combobox button {
+  min-height: 32px;
+  background: @glaze_sunken;
+  color: @glaze_text;
+  border: 1px solid @glaze_border;
+  border-radius: 5px;
+  box-shadow: none;
+}
+#login_window entry:focus {
+  border-color: @glaze_accent;
+  box-shadow: inset 0 0 0 1px @glaze_accent;
+}
+#login_window combobox button { padding: 0 10px; }
+
+#login_window button {
+  min-height: 32px;
+  padding: 0 16px;
+  background: @glaze_surface;
+  color: @glaze_text;
+  border: 1px solid @glaze_border;
+  border-radius: 5px;
+  box-shadow: none;
+  text-shadow: none;
+}
+#login_window button:hover { background: alpha(@glaze_text, 0.06); }
+
+/* The one primary action. */
+#login_window #login_button {
+  background: @glaze_accent;
+  color: @glaze_accent_text;
+  border-color: @glaze_accent;
+  font-weight: 500;
+  box-shadow: 2px 2px 0 0 rgba(14, 11, 8, 0.45);
+}
+#login_window #login_button:hover { background: shade(@glaze_accent, 1.06); }
+#login_window #login_button:active { box-shadow: none; }
+
+#greeter_infobar,
+#greeter_infobar revealer > box {
+  background: transparent;
+  border: none;
+  color: @glaze_danger;
+}
+
+#user_image { border-radius: 5px; }
+

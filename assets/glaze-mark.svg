@@ -2,7 +2,7 @@
   <title>Glaze</title>
   <!--
     The Glaze mark: a rounded "clay tile" with the F letterform.
-    Original artwork by the Glaze project (MIT OR Apache-2.0). See assets/LICENSE.md.
+    Original artwork by the Glaze project (MIT). See assets/LICENSE.md.
     Monochrome: the consumer recolours it (e.g. GTK symbolic recolouring).
     24x24 grid, 2px optical stroke, round caps and joins.
   -->

@@ -16,8 +16,8 @@ name = "auto"   # auto | literal text
 ```
 
 - `auto` logo: Kiln symbol on Kiln, Glaze mark elsewhere.
-- On the Start button, when `logo = auto` on a non-Kiln distro, the os-release `LOGO=` icon is used if the icon theme has it; otherwise the Glaze mark. On Kiln the Start button keeps the ink "start" glyph.
-- A file path is used on the Start button, start menu header and About page; an unreadable file falls back to the Glaze mark.
+- On the Launcher button, when `logo = auto` on a non-Kiln distro, the os-release `LOGO=` icon is used if the icon theme has it; otherwise the Glaze mark. On Kiln the Launcher button keeps the ink "start" glyph.
+- A file path is used on the Launcher button, start menu header and About page; an unreadable file falls back to the Glaze mark.
 - Settings > About > Branding edits both keys.
 
 ## Artwork
@@ -36,4 +36,4 @@ Glaze mark: rounded tile with one drip, 24 px grid, 1.5 px stroke. Mono `current
 
 ## Made distro-aware
 
-Start button, start menu header, classic menu strip and About box title, Settings header subtitle, About page hero, Licences base-system row, `glaze-settings` usage text.
+Launcher button, start menu header, classic menu strip and About box title, Settings header subtitle, About page hero, Licences base-system row, `glaze-settings` usage text.

@@ -1,5 +1,7 @@
 # Glaze
 
+Development happens in [kilnorg/GlazeDE](https://github.com/kilnorg/GlazeDE).
+
 A native Wayland desktop environment for **Kiln GNU/Linux** (Debian 13, `aarch64` primary, `x86_64` secondary).
 Windows 2000 desktop structure, evolved into a flat cut-paper look with ink accents (`Glaze Clay` default, `Glaze Classic` heritage variant).
 
@@ -57,9 +59,11 @@ Full Linux/VM workflow (builds GTK4 apps and runs inside the KilnLinux QEMU VM):
 ./scripts/run-nested.sh         # panel + launcher in a nested window
 ```
 
-## Status
+## Current desktop
 
-Portable crates, accessibility contrast gates, and the non-GTK core of `apps/glaze-settings` build and pass unit/integration tests on the host. On the KilnLinux `aarch64` QEMU VM, M0–M4 milestones (Sway session, cut-paper shell/taskbar/menus, and `glaze-compositor` DRM/udev + SSD frames on tty2) have been exercised with screenshots and scripted checks; `tty1` still defaults to Sway while remaining M4/M5 items (XWayland runtime, lock screen, and llvmpipe open/close frame times) are completed. See `PROJECT_STATUS.md` and `docs/testing.md` for exact verified evidence and open items.
+The default desktop uses the full-width Glaze taskbar and two-pane launcher. Default launcher tiles and taskbar pins prefer installed Kiln apps. Custom app pins and tile groups are stored in the user's Glaze configuration and state.
+
+On the Debian ARM64 development VM, `scripts/vm/sync-build.sh` uses `~/glaze`. Run `scripts/vm/m4-build.sh --release` to build and deploy that same checkout for the separate tty2 compositor session. The VM has been used to exercise the shell on Sway and Glaze's DRM compositor. See `PROJECT_STATUS.md` for test details.
 
 ## Docs
 
@@ -67,4 +71,4 @@ Portable crates, accessibility contrast gates, and the non-GTK core of `apps/gla
 
 ## License
 
-MIT OR Apache-2.0. Original artwork only; Windows 2000 is a structural reference, not an asset source.
+Glaze and its original artwork are distributed under the [MIT licence](LICENSE-MIT).

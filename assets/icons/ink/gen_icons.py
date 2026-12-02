@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Glaze's 'ink' shell glyphs (original artwork, MIT OR Apache-2.0).
+"""Generate Glaze's 'ink' shell glyphs (original artwork, MIT).
 
     python3 assets/icons/ink/gen_icons.py
 
