@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://glaze.mandrusia.tech/assets/desktop.webp">
 <link rel="canonical" href="https://glaze.mandrusia.tech/">
 <link rel="icon" href="assets/glaze-mark.svg" type="image/svg+xml">
-<meta name="theme-color" content="#f4f1ea">
+<meta name="theme-color" content="#171614">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
   <div class="wrap topbar">
     <a class="brand" href="/" aria-label="Glaze home">
       <img class="brand-mark" src="assets/glaze-mark.svg" alt="" width="26" height="26">
-      <img class="brand-wordmark" src="assets/glaze-wordmark.svg" alt="Glaze">
+      <img class="brand-wordmark" src="assets/glaze-wordmark-on-dark.svg" alt="Glaze">
     </a>
     <nav aria-label="Main">
       <a href="/" aria-current="page">Overview</a>
@@ -32,88 +32,68 @@
   </div>
 </header>
 
-<section class="banner">
-  <div class="wrap banner-grid">
-    <div>
-      <h1>Glaze</h1>
-      <p class="tagline">A Linux desktop environment and an early phone shell, built by the Kiln GNU/Linux project around a warm, flat paper look.</p>
-      <div class="btn-row">
-        <a class="btn" href="desktop/">GlazeDE Desktop</a>
-        <a class="btn secondary" href="mobile/">Glaze Mobile</a>
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Glaze</h1>
+        <p class="lead">A Linux desktop environment and an early phone shell, built by Kiln GNU/Linux around flat surfaces and warm Clay colours.</p>
+        <div class="actions">
+          <a class="btn" href="desktop/">Open GlazeDE</a>
+          <a class="btn secondary" href="mobile/">Open Glaze Mobile</a>
+        </div>
+        <div class="meta-row">
+          <div>Desktop<strong>Rust + GTK4</strong></div>
+          <div>Mobile<strong>Qt 6 + Rust</strong></div>
+          <div>License<strong>MIT / Apache-2.0</strong></div>
+        </div>
+      </div>
+      <div class="shot">
+        <img src="assets/desktop.webp" alt="GlazeDE running on Kiln GNU/Linux in QEMU" width="1281" height="866">
       </div>
     </div>
-    <div class="shot">
-      <img src="assets/desktop.webp" alt="GlazeDE running on Kiln GNU/Linux in QEMU" width="1281" height="866">
-    </div>
-  </div>
-</section>
+  </section>
 
-<main class="wrap layout">
-  <div class="col">
-    <section class="box">
-      <h2>About</h2>
-      <p>Glaze is our user interface for Linux computers and phones. We wanted something that feels familiar on a desktop without visual clutter, and that stays light on battery when running on a phone.</p>
-      <p>Both the desktop and phone shell are written natively in Rust (with GTK4 on the desktop and Qt 6 on mobile). There is no Electron or web browser running behind the interface.</p>
-    </section>
-
-    <section class="box">
+  <section class="band">
+    <div class="wrap band-grid">
       <h2>Interfaces</h2>
-      <ul class="proj-list">
-        <li>
-          <a class="proj-title" href="desktop/">GlazeDE (Desktop)</a>
-          <p class="proj-desc">A Wayland desktop with a classic bottom taskbar, an alphabetical Start menu with pinned tiles, and a native Settings app. Ships as the default desktop on Kiln GNU/Linux.</p>
-        </li>
-        <li>
-          <a class="proj-title" href="mobile/">Glaze Mobile (Phone)</a>
-          <p class="proj-desc">An early Linux phone shell with Windows Phone-inspired tiles and small background services. Plug the phone into an external display and it hands over to the full desktop.</p>
-        </li>
-      </ul>
-    </section>
+      <div class="items">
+        <article class="item">
+          <h3><a href="desktop/">GlazeDE (Desktop)</a></h3>
+          <p>A Wayland desktop with a classic bottom taskbar, an alphabetical Start menu with pinned tiles, and a native Settings app. Ships as the default desktop on Kiln GNU/Linux.</p>
+        </article>
+        <article class="item">
+          <h3><a href="mobile/">Glaze Mobile (Phone)</a></h3>
+          <p>An early Linux phone shell with Windows Phone-inspired tiles and small background services. Plug the phone into an external display and it hands over to the full desktop.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-    <section class="box">
-      <h2>The Clay Look</h2>
-      <p>Glaze ships with two themes: Glaze Clay (warm paper surfaces, dark charcoal ink, and terracotta accents) and Glaze Classic (a traditional grey heritage variant). Contrast is checked automatically against WCAG AA.</p>
-      <ul class="swatches" aria-label="Glaze Clay colours">
-        <li><i style="background:#f4f1ea"></i>Paper</li>
-        <li><i style="background:#191917"></i>Ink</li>
-        <li><i style="background:#c95b38"></i>Clay</li>
-      </ul>
-    </section>
-  </div>
-
-  <aside class="col">
-    <section class="box">
-      <h2>Pages</h2>
-      <a class="side-btn" href="desktop/">GlazeDE Desktop</a>
-      <a class="side-btn" href="mobile/">Glaze Mobile</a>
-      <a class="side-btn" href="https://kiln.mandrusia.tech/Linux/">Kiln GNU/Linux</a>
-    </section>
-
-    <section class="box">
-      <h2>Quick Facts</h2>
-      <dl class="facts">
-        <dt>Desktop</dt><dd>Rust + GTK4</dd>
-        <dt>Mobile</dt><dd>Qt 6 + Rust</dd>
-        <dt>Display</dt><dd>Wayland</dd>
-        <dt>License</dt><dd>MIT / Apache-2.0</dd>
-      </dl>
-    </section>
-
-    <section class="box">
-      <h2>Links</h2>
-      <ul class="links-list">
-        <li><a href="https://github.com/kilnorg/GlazeDE">GlazeDE on GitHub</a></li>
-        <li><a href="https://github.com/kilnorg/Glaze-mobile">Glaze Mobile on GitHub</a></li>
-        <li><a href="https://kiln.mandrusia.tech/">Kiln GNU/Linux org</a></li>
-      </ul>
-    </section>
-  </aside>
+  <section class="band">
+    <div class="wrap band-grid">
+      <h2>The Clay look</h2>
+      <div>
+        <p>Glaze is written natively in Rust (with GTK4 on the desktop and Qt 6 on mobile), with no Electron or web views behind the interface. It ships with two themes: Glaze Clay (warm terracotta and charcoal) and Glaze Classic (a traditional grey heritage variant), both checked automatically for WCAG AA contrast.</p>
+        <ul class="swatches" aria-label="Glaze Clay colours">
+          <li><i style="background:#171614"></i>Charcoal</li>
+          <li><i style="background:#f3efe6"></i>Paper</li>
+          <li><i style="background:#d97757"></i>Clay</li>
+        </ul>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
   <div class="wrap foot">
     <span>&copy; 2026 Glaze &middot; A <a href="https://kiln.mandrusia.tech/">Kiln GNU/Linux</a> project.</span>
-    <span><a href="https://github.com/kilnorg">GitHub</a></span>
+    <div class="foot-links">
+      <a href="desktop/">Desktop</a>
+      <a href="mobile/">Mobile</a>
+      <a href="https://kiln.mandrusia.tech/">Kiln</a>
+      <a href="https://github.com/kilnorg/GlazeDE">GitHub</a>
+    </div>
   </div>
 </footer>
 </body>

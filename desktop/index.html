@@ -12,7 +12,7 @@
 <meta property="og:image" content="https://glaze.mandrusia.tech/assets/desktop.webp">
 <link rel="canonical" href="https://glaze.mandrusia.tech/desktop/">
 <link rel="icon" href="../assets/glaze-mark.svg" type="image/svg+xml">
-<meta name="theme-color" content="#f4f1ea">
+<meta name="theme-color" content="#171614">
 <link rel="stylesheet" href="../styles.css">
 </head>
 <body>
@@ -20,7 +20,7 @@
   <div class="wrap topbar">
     <a class="brand" href="../" aria-label="Glaze home">
       <img class="brand-mark" src="../assets/glaze-mark.svg" alt="" width="26" height="26">
-      <img class="brand-wordmark" src="../assets/glaze-wordmark.svg" alt="Glaze">
+      <img class="brand-wordmark" src="../assets/glaze-wordmark-on-dark.svg" alt="Glaze">
     </a>
     <nav aria-label="Main">
       <a href="../">Overview</a>
@@ -32,84 +32,63 @@
   </div>
 </header>
 
-<section class="banner">
-  <div class="wrap banner-grid">
-    <div>
-      <h1>GlazeDE</h1>
-      <p class="tagline">A native Wayland desktop for Kiln GNU/Linux, inspired by classic taskbar layouts and styled with flat paper surfaces.</p>
-      <div class="btn-row">
-        <a class="btn" href="https://github.com/kilnorg/GlazeDE">View Source</a>
-        <a class="btn secondary" href="https://kiln.mandrusia.tech/Linux/">Get Kiln Linux</a>
+<main>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>GlazeDE</h1>
+        <p class="lead">A native Wayland desktop for Kiln GNU/Linux, combining a classic taskbar and Start menu with flat Clay surfaces.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/kilnorg/GlazeDE">View source</a>
+          <a class="btn secondary" href="https://kiln.mandrusia.tech/Linux/">Get Kiln Linux</a>
+        </div>
+        <div class="meta-row">
+          <div>Stack<strong>Rust + GTK4</strong></div>
+          <div>Display<strong>Wayland</strong></div>
+          <div>Target<strong>Debian 13 / Kiln</strong></div>
+        </div>
+      </div>
+      <div class="shot">
+        <img src="../assets/applications.webp" alt="GlazeDE Start menu with alphabetical app list and pinned terracotta tiles" width="1280" height="865">
       </div>
     </div>
-    <div class="shot">
-      <img src="../assets/applications.webp" alt="GlazeDE Start menu with alphabetical app list and pinned terracotta tiles" width="1280" height="865">
-    </div>
-  </div>
-</section>
+  </section>
 
-<main class="wrap layout">
-  <div class="col">
-    <section class="box">
-      <h2>About</h2>
-      <p>GlazeDE takes the straightforward layout of classic desktop environments (a bottom panel, a Start menu with search and pinned tiles, desktop icons, and a proper Settings app) and rebuilds it natively for Wayland in Rust and GTK4.</p>
-      <p>Right now it runs on top of Sway as a fallback compositor while our own Smithay-based compositor is being built. It targets Debian 13 (Kiln GNU/Linux) on ARM64 first, with x86_64 supported alongside it.</p>
-    </section>
-
-    <section class="box">
-      <h2>What It Includes</h2>
-      <ul>
-        <li>Bottom panel with window list, workspaces, system tray, and clock.</li>
-        <li>Start menu combining an alphabetical app list with pinned tiles.</li>
-        <li>Native GTK4 Settings app for appearance, wallpapers, displays, taskbar, and shortcuts.</li>
-        <li>Two built-in themes: Glaze Clay (default) and Glaze Classic.</li>
-        <li>Zero Electron, zero web views, and automatic WCAG contrast checks.</li>
+  <section class="band">
+    <div class="wrap band-grid">
+      <h2>What it includes</h2>
+      <ul class="list">
+        <li><strong>Bottom taskbar</strong><span>Window list, workspaces, system tray, and clock along the bottom edge.</span></li>
+        <li><strong>Start menu</strong><span>Alphabetical app list on the left paired with pinned tiles and quick search.</span></li>
+        <li><strong>Settings app</strong><span>Native GTK4 settings for appearance, wallpapers, displays, taskbar, and shortcuts.</span></li>
+        <li><strong>Wayland native</strong><span>Runs on Sway as a fallback today while our own Smithay compositor is in development.</span></li>
       </ul>
-    </section>
+    </div>
+  </section>
 
-    <section class="box">
-      <h2>Trying It Out</h2>
-      <p>The core Rust code builds and runs tests on Linux, macOS, and Windows. On Linux with GTK4 installed, you can build the shell and launch it in a nested window:</p>
-      <pre>git clone https://github.com/kilnorg/GlazeDE.git
+  <section class="band">
+    <div class="wrap band-grid">
+      <h2>Trying it out</h2>
+      <div>
+        <p>The core Rust workspace compiles and passes tests on Linux, macOS, and Windows. On Linux with GTK4 installed, you can build the shell and launch it in a nested window:</p>
+        <pre>git clone https://github.com/kilnorg/GlazeDE.git
 cd GlazeDE
 ./scripts/build.sh
 ./scripts/run-nested.sh</pre>
-    </section>
-  </div>
-
-  <aside class="col">
-    <section class="box">
-      <h2>Source</h2>
-      <a class="side-btn" href="https://github.com/kilnorg/GlazeDE">GlazeDE on GitHub</a>
-      <a class="side-btn" href="https://kiln.mandrusia.tech/Linux/">Kiln GNU/Linux</a>
-      <p class="muted" style="font-size: 13px;">Early development. Bug reports and pull requests are welcome on GitHub.</p>
-    </section>
-
-    <section class="box">
-      <h2>Details</h2>
-      <dl class="facts">
-        <dt>Language</dt><dd>Rust + GTK4</dd>
-        <dt>Protocol</dt><dd>Wayland</dd>
-        <dt>Target</dt><dd>Debian 13 / Kiln</dd>
-        <dt>License</dt><dd>MIT or Apache-2.0</dd>
-      </dl>
-    </section>
-
-    <section class="box">
-      <h2>Links</h2>
-      <ul class="links-list">
-        <li><a href="https://github.com/kilnorg/GlazeDE/issues">Issue tracker</a></li>
-        <li><a href="../mobile/">Glaze Mobile</a></li>
-        <li><a href="https://kiln.mandrusia.tech/">Kiln organisation</a></li>
-      </ul>
-    </section>
-  </aside>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
   <div class="wrap foot">
     <span>&copy; 2026 Glaze &middot; Dual-licensed under MIT or Apache-2.0.</span>
-    <span><a href="https://github.com/kilnorg/GlazeDE">Source on GitHub</a></span>
+    <div class="foot-links">
+      <a href="../">Overview</a>
+      <a href="../mobile/">Mobile</a>
+      <a href="https://kiln.mandrusia.tech/Linux/">Kiln Linux</a>
+      <a href="https://github.com/kilnorg/GlazeDE">GitHub</a>
+    </div>
   </div>
 </footer>
 </body>
