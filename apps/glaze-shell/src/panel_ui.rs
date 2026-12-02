@@ -261,6 +261,7 @@ pub fn build(
             PanelSection::Start => {
                 let b = start_button(ctx, pcfg, vertical);
                 let open_search = launcher::attach(&b, ctx, pcfg.position, monitor);
+                corner_opens(&b, vertical);
                 if vertical {
                     b.set_margin_top(pad + 2);
                     b.set_halign(gtk4::Align::Center);
@@ -330,6 +331,7 @@ pub fn build(
         }
         prev = Some(section);
     }
+    bar_menu(ctx, &row, pcfg.position);
     (row.upcast(), parts)
 }
 
@@ -346,6 +348,18 @@ pub fn panel_thickness(ctx: &Ctx) -> i32 {
 /// Original Start mark for the classic bar: a terracotta ring with a cream
 /// five-point star, pixel-snapped for 16-20 px.
 pub fn start_mark(ctx: &Ctx, px: i32) -> gtk4::Widget {
+    // The distribution's own mark (Kedi's cat) in the taskbar's ink, a bit
+    // larger than the star; the star only when the system ships none.
+    let big = px + 6;
+    if let Some(tex) =
+        icons::distro_mark_path().and_then(|p| icons::distro_mark(&p, big, ctx.ink()))
+    {
+        let img = gtk4::Image::from_paintable(Some(&tex));
+        img.set_pixel_size(big);
+        img.set_valign(gtk4::Align::Center);
+        img.add_css_class("glaze-start-mark");
+        return img.upcast();
+    }
     let ring = ctx.tokens.palette.accent.to_rgb().to_hex();
     let star = ctx.tokens.palette.surface_raised.to_rgb().to_hex();
     // Star points on a radius-5.4 circle around (10,10), inner radius 2.3.
@@ -398,8 +412,13 @@ fn task_view(anchor: &gtk4::Button, ctx: &Ctx) {
         if w.minimized {
             label.push_str("  (minimised)");
         }
+        let app_id = w.app_id.as_deref().unwrap_or_default();
+        let cats = bar::find_app(app_id, ctx.registry.apps())
+            .map(|a| a.categories.clone())
+            .unwrap_or_default();
+        let icon = icons::app_icon_name(app_id, &cats).unwrap_or("window-restore");
         v.push(
-            Entry::item(Some("window-restore"), label, move || {
+            Entry::item(Some(icon), label, move || {
                 let _ = if min {
                     be.restore_window(&id)
                 } else {
@@ -430,6 +449,49 @@ fn bar_icon_button(ctx: &Ctx, name: &str, glyph: Glyph, tip: &str) -> gtk4::Butt
     b.update_property(&[gtk4::accessible::Property::Label(tip)]);
     b.set_child(Some(&icons::icon(name, glyph, 18, ctx.ink(), ctx.stroke())));
     b
+}
+
+/// Fitts's law: a click anywhere between the Launcher button and the panel's
+/// starting edge (the screen corner, padding and margins included) presses
+/// the button, so slamming the pointer into the corner always works.
+fn corner_opens(button: &gtk4::Button, vertical: bool) {
+    button.connect_realize(move |btn| {
+        let Some(root) = btn.root() else { return };
+        let click = gtk4::GestureClick::new();
+        click.set_button(gtk4::gdk::BUTTON_PRIMARY);
+        click.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let weak = btn.downgrade();
+        click.connect_pressed(move |g, _, x, y| {
+            let Some(btn) = weak.upgrade() else { return };
+            let Some(root) = btn.root() else { return };
+            // Only the gap before the button; the button handles itself.
+            if launcher_zone(&btn, &root, x, y, vertical) == Some(false) {
+                g.set_state(gtk4::EventSequenceState::Claimed);
+                btn.emit_clicked();
+            }
+        });
+        root.add_controller(click);
+    });
+}
+
+/// Where a press at (`x`, `y`) in `root` lands relative to the Launcher
+/// button: `Some(true)` on the button, `Some(false)` in the gap between it
+/// and the panel's starting edge, `None` elsewhere.
+pub fn launcher_zone(
+    btn: &gtk4::Button,
+    root: &impl IsA<gtk4::Widget>,
+    x: f64,
+    y: f64,
+    vertical: bool,
+) -> Option<bool> {
+    let b = btn.compute_bounds(root)?;
+    let (x, y) = (x as f32, y as f32);
+    if b.contains_point(&gtk4::graphene::Point::new(x, y)) {
+        return Some(true);
+    }
+    let along = if vertical { y } else { x };
+    let start = if vertical { b.y() } else { b.x() };
+    (along < start && start <= 48.0).then_some(false)
 }
 
 fn start_button(ctx: &Ctx, pcfg: &PanelConfig, vertical: bool) -> gtk4::Button {
@@ -1816,16 +1878,16 @@ impl Tray {
                 TrayItem::StatusNotifier => root.append(&sni),
                 TrayItem::Network => {
                     let (name, tip) = network_state();
-                    root.append(&tray_button(ctx, name, &tip));
+                    root.append(&tray_button(ctx, name, &tip, "network"));
                 }
                 TrayItem::Volume => {
                     if let Some((name, tip)) = volume_state() {
-                        root.append(&tray_button(ctx, name, &tip));
+                        root.append(&tray_button(ctx, name, &tip, "sound"));
                     }
                 }
                 TrayItem::Battery => {
                     if let Some((name, tip)) = battery_state() {
-                        root.append(&tray_button(ctx, name, &tip));
+                        root.append(&tray_button(ctx, name, &tip, "power"));
                     }
                 }
                 TrayItem::Notifications => {
@@ -1934,8 +1996,12 @@ impl Tray {
     }
 }
 
-fn tray_button(ctx: &Ctx, name: &str, tip: &str) -> gtk4::Button {
+/// A status icon that opens its Settings page (`page`) when clicked.
+fn tray_button(ctx: &Ctx, name: &str, tip: &str, page: &'static str) -> gtk4::Button {
     let b = gtk4::Button::new();
+    b.connect_clicked(move |_| {
+        crate::classic_menu::run_argv(&["glaze-settings", "--page", page]);
+    });
     b.add_css_class("glaze-tray-button");
     b.set_tooltip_text(Some(tip));
     b.set_child(Some(&icons::icon(
@@ -2101,6 +2167,48 @@ fn clock(pcfg: &PanelConfig, vertical: bool) -> gtk4::MenuButton {
     tick();
     glib::timeout_add_seconds_local(1, tick);
     button
+}
+
+/// Right-click on empty taskbar space (Windows 10): Show the desktop and
+/// Taskbar settings. Presses on buttons keep their own menus.
+fn bar_menu(ctx: &Ctx, row: &gtk4::Box, position: PanelPosition) {
+    let g = gtk4::GestureClick::new();
+    g.set_button(gtk4::gdk::BUTTON_SECONDARY);
+    let ctx = ctx.clone();
+    let weak = row.downgrade();
+    g.connect_pressed(move |g, _, x, y| {
+        let Some(row) = weak.upgrade() else { return };
+        let mut w = row.pick(x, y, gtk4::PickFlags::DEFAULT);
+        while let Some(cur) = w {
+            if cur == *row.upcast_ref::<gtk4::Widget>() {
+                break;
+            }
+            if cur.is::<gtk4::Button>() {
+                return;
+            }
+            w = cur.parent();
+        }
+        g.set_state(gtk4::EventSequenceState::Claimed);
+        let c = ctx.clone();
+        let entries = vec![
+            crate::menu::Entry::item(Some("desktop"), "Show the desktop", move || {
+                let Some(be) = &c.backend else { return };
+                if let Ok(ws) = be.windows() {
+                    for w in ws.iter().filter(|w| !w.minimized && w.workspace.is_some()) {
+                        let _ = be.minimize_window(&w.id);
+                    }
+                }
+                (c.refresh)();
+            }),
+            crate::menu::Entry::Separator,
+            crate::menu::Entry::item(Some("settings"), "Taskbar settings", || {
+                crate::classic_menu::run_argv(&["glaze-settings", "--page", "taskbar"]);
+            }),
+        ];
+        let at = gdk::Rectangle::new(x as i32, y as i32, 1, 1);
+        crate::menu::popup(&row, Some(at), popover_position(position), &ctx, entries);
+    });
+    row.add_controller(g);
 }
 
 fn show_desktop(ctx: &Ctx) -> gtk4::Button {

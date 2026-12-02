@@ -356,6 +356,15 @@ impl WindowManager {
         }
     }
 
+    /// Where an interactive move may put `r`: the top edge (the title bar)
+    /// stays between the top of the work area and a grabbable strip above
+    /// its bottom (the taskbar), and a strip stays on screen sideways. The
+    /// size is kept.
+    pub fn clamp_move(&self, r: Rect) -> Rect {
+        let c = clamp_visible(r, self.work_area);
+        Rect::new(c.x, c.y, r.w, r.h)
+    }
+
     /// The most recently minimised window that still is.
     pub fn last_minimized(&self) -> Option<&str> {
         self.minimized_order
@@ -752,6 +761,18 @@ mod tests {
             .find(|(i, _)| i == id)
             .map(|(_, r)| r)
             .expect("visible")
+    }
+
+    #[test]
+    fn moves_keep_the_title_bar_out_from_under_the_taskbar() {
+        let mut m = WindowManager::new(Rect::new(0, 0, 1280, 800));
+        m.set_output(Rect::new(0, 0, 1280, 800), Rect::new(0, 0, 1280, 760));
+        let r = m.clamp_move(Rect::new(100, 790, 640, 400));
+        assert_eq!((r.y, r.w, r.h), (760 - 48, 640, 400));
+        let r = m.clamp_move(Rect::new(100, -50, 640, 400));
+        assert_eq!(r.y, 0);
+        let r = m.clamp_move(Rect::new(1270, 100, 640, 400));
+        assert_eq!(r.x, 1280 - 48);
     }
 
     #[test]

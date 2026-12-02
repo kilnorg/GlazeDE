@@ -113,6 +113,34 @@ pub fn run(opts: Options) -> ExitCode {
     let app = gtk::Application::builder().application_id(APP_ID).build();
     let opts = Rc::new(opts);
     let holder: Rc<RefCell<Option<App>>> = Rc::new(RefCell::new(None));
+    // `--page` on a second launch (the taskbar's network, volume and battery
+    // buttons): GApplication drops the arguments of a remote instance, so
+    // the page travels as an action to the running window.
+    let show_page = gio::SimpleAction::new("show-page", Some(glib::VariantTy::STRING));
+    {
+        let holder = holder.clone();
+        show_page.connect_activate(move |_, v| {
+            let Some(p) = v.and_then(|v| v.str()).and_then(Page::from_slug) else {
+                return;
+            };
+            if let Some(a) = holder.borrow().as_ref() {
+                a.show_page(p);
+                a.window.unminimize();
+                a.window.present();
+                wincontrols::raise();
+            }
+        });
+    }
+    app.add_action(&show_page);
+    if let Some(p) = opts.page {
+        if app.register(None::<&gio::Cancellable>).is_ok() && app.is_remote() {
+            app.activate_action("show-page", Some(&p.slug().to_variant()));
+            if let Some(c) = app.dbus_connection() {
+                let _ = c.flush_sync(None::<&gio::Cancellable>);
+            }
+            return ExitCode::SUCCESS;
+        }
+    }
     app.connect_activate(move |gapp| {
         if let Some(a) = holder.borrow().as_ref() {
             // Second launch (single instance): raise and focus the window.

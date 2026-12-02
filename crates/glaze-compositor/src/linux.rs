@@ -345,6 +345,28 @@ impl ControlTarget for State {
             .layout
             .mode_for(workspace.unwrap_or_else(|| self.wm.active_workspace()))
     }
+    fn outputs(&self) -> serde_json::Value {
+        match &self.backend {
+            Some(crate::backend::BackendData::Udev(_)) => crate::backend::udev::outputs_json(self),
+            _ => serde_json::json!([]),
+        }
+    }
+    fn set_output(
+        &mut self,
+        name: &str,
+        setting: &control::OutputSetting,
+        save: bool,
+    ) -> Result<(), String> {
+        match &self.backend {
+            Some(crate::backend::BackendData::Udev(_)) => {
+                crate::backend::udev::set_output(self, name, setting, save)
+            }
+            _ => Err("this backend cannot change outputs".into()),
+        }
+    }
+    fn test_input(&mut self, ev: &control::TestInput) -> Result<serde_json::Value, String> {
+        crate::input::inject(self, ev)
+    }
     fn set_minimize_rects(&mut self, namespace: &str, rects: &[control::RectMsg]) -> bool {
         let Some(origin) = self.layer_origin(namespace) else {
             return false;

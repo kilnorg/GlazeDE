@@ -25,7 +25,7 @@ pub fn build(app: &App) -> gtk::Widget {
             _ => "default_apps.mail",
         };
         let mut cands = desktop_apps::candidates(&apps, role);
-        let explicit = desktop_apps::effective_default(&files, role.mimes[0]);
+        let explicit = desktop_apps::installed_default(&files, role.mimes[0], &apps);
         let system = desktop_apps::system_default(&caches, role.mimes[0], &apps);
         let current = explicit.clone().or_else(|| system.clone());
         // A default that is installed but hidden from menus (e.g. a browser's

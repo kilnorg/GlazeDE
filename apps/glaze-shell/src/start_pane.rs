@@ -131,7 +131,7 @@ fn default_groups(apps: &[AppEntry]) -> Vec<Group> {
             "PackageManager",
             TileSize::Wide,
         ),
-        t(&["glaze-settings"], "Settings", TileSize::Small),
+        t(&["org.glaze.Settings", "glaze-settings"], "Settings", TileSize::Small),
         t(
             &["org.kiln.Viewer", "org.gnome.Loupe", "org.gnome.Evince"],
             "Viewer",
@@ -379,6 +379,24 @@ pub fn attach(
         kbd: RefCell::new(None),
         position,
     });
+    {
+        // Drop an app anywhere on the tile area (not on a tile): pin at the end.
+        let dst = gtk4::DropTarget::new(glib::Type::STRING, gdk::DragAction::COPY);
+        let m = Rc::downgrade(&me);
+        dst.connect_drop(move |_, v, _, _| {
+            let (Some(m), Ok(s)) = (m.upgrade(), v.get::<String>()) else {
+                return false;
+            };
+            match s.strip_prefix("app:") {
+                Some(app) => {
+                    m.pin_tile(app);
+                    true
+                }
+                None => false,
+            }
+        });
+        tiles_scroll.add_controller(dst);
+    }
     me.build_rail();
     me.build_list();
     me.build_tiles();
@@ -457,10 +475,24 @@ pub fn attach(
     let button = button.downgrade();
     Box::new(move || {
         if let (Some(m), Some(b)) = (weak.upgrade(), button.upgrade()) {
-            if !m.pop.is_visible() {
-                m.open(&b);
-            } else if m.closing.get() {
+            // Search toggles like the Launcher button: a click while open
+            // closes (autohide already popped it down on this very press).
+            let just_closed = m
+                .closed_at
+                .get()
+                .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250));
+            if m.pop.is_visible() && !m.closing.get() {
+                m.close();
+                return;
+            }
+            if just_closed {
+                m.closed_at.set(None);
+                return;
+            }
+            if m.pop.is_visible() {
                 m.reopen();
+            } else {
+                m.open(&b);
             }
             m.show_search();
         }
@@ -567,8 +599,22 @@ impl Pane {
     }
 
     fn launch(self: &Rc<Self>, id: &str) {
-        if let Some(app) = self.ctx.registry.get(id) {
-            panel_ui::launch(app);
+        // Glaze's own apps install as reverse-DNS desktop ids.
+        let alias = match id {
+            "glaze-settings" => Some("org.glaze.Settings"),
+            _ => None,
+        };
+        match self
+            .ctx
+            .registry
+            .get(id)
+            .or_else(|| alias.and_then(|a| self.ctx.registry.get(a)))
+        {
+            Some(app) => panel_ui::launch(app),
+            // Not a desktop entry: run it as a command.
+            None => {
+                crate::classic_menu::run_argv(&[id]);
+            }
         }
         self.close();
     }
@@ -580,7 +626,7 @@ impl Pane {
         name: &str,
         glyph: Glyph,
         label: &str,
-        on: impl Fn(&Rc<Pane>) + 'static,
+        on: impl Fn(&Rc<Pane>, &gtk4::Button) + 'static,
     ) -> gtk4::Button {
         let b = gtk4::Button::new();
         b.add_css_class("glaze-rail-item");
@@ -596,16 +642,16 @@ impl Pane {
         self.rail_labels.borrow_mut().push(l);
         b.set_child(Some(&line));
         let m = Rc::downgrade(self);
-        b.connect_clicked(move |_| {
+        b.connect_clicked(move |b| {
             if let Some(m) = m.upgrade() {
-                on(&m);
+                on(&m, b);
             }
         });
         b
     }
 
     fn build_rail(self: &Rc<Self>) {
-        let menu_b = self.rail_item("apps", Glyph::Window, "Launcher", |m| {
+        let menu_b = self.rail_item("apps", Glyph::Window, "Launcher", |m, _| {
             m.set_rail(!m.rail_open.get())
         });
         self.rail.append(&menu_b);
@@ -619,23 +665,20 @@ impl Pane {
             home.join("Pictures").display().to_string(),
         );
         let items: Vec<gtk4::Button> = vec![
-            self.rail_item("lock", Glyph::Lock, &user, |m| {
-                let h = glaze_common::paths::home_dir().unwrap_or_default();
-                crate::classic_menu::open_path(&h.display().to_string());
-                m.close();
-            }),
-            self.rail_item("folder", Glyph::Folder, "Documents", move |m| {
+            // Account (Windows 10): Lock and Log out live here, not under Power.
+            self.rail_item("lock", Glyph::Lock, &user, |m, b| m.account_menu(b)),
+            self.rail_item("folder", Glyph::Folder, "Documents", move |m, _| {
                 crate::classic_menu::open_path(&docs);
                 m.close();
             }),
-            self.rail_item("folder", Glyph::Folder, "Pictures", move |m| {
+            self.rail_item("folder", Glyph::Folder, "Pictures", move |m, _| {
                 crate::classic_menu::open_path(&pics);
                 m.close();
             }),
-            self.rail_item("settings", Glyph::Settings, "Settings", |m| {
+            self.rail_item("settings", Glyph::Settings, "Settings", |m, _| {
                 m.launch("glaze-settings")
             }),
-            self.rail_item("power", Glyph::Power, "Power", |m| m.power_menu()),
+            self.rail_item("power", Glyph::Power, "Power", |m, b| m.power_menu(b)),
         ];
         for b in items {
             self.rail.append(&b);
@@ -679,7 +722,27 @@ impl Pane {
         );
     }
 
-    fn power_menu(self: &Rc<Self>) {
+    /// Windows 10 rail menu: opens straight above its button, left edges
+    /// flush, over the list.
+    fn rail_menu(self: &Rc<Self>, at: &gtk4::Button, v: Vec<Entry>) {
+        menu::popup(at, None, gtk4::PositionType::Top, &self.ctx, v);
+    }
+
+    fn power_menu(self: &Rc<Self>, at: &gtk4::Button) {
+        let mk = |icon: &'static str, label: &str, argv: &'static [&'static str]| {
+            Entry::item(Some(icon), label, move || {
+                crate::classic_menu::run_argv(argv);
+            })
+        };
+        let v = vec![
+            mk("sleep", "Sleep", &["sh", "-c", crate::SUSPEND_SH]),
+            mk("power", "Shut down", &["sh", "-c", crate::POWEROFF_SH]),
+            mk("restart", "Restart", &["sh", "-c", crate::REBOOT_SH]),
+        ];
+        self.rail_menu(at, v);
+    }
+
+    fn account_menu(self: &Rc<Self>, at: &gtk4::Button) {
         let mk = |icon: &'static str, label: &str, argv: &'static [&'static str]| {
             Entry::item(Some(icon), label, move || {
                 crate::classic_menu::run_argv(argv);
@@ -687,13 +750,9 @@ impl Pane {
         };
         let v = vec![
             mk("lock", "Lock", &["sh", "-c", crate::LOCK_SH]),
-            mk("sleep", "Sleep", &["sh", "-c", crate::SUSPEND_SH]),
             mk("logout", "Log out", &["sh", "-c", crate::LOGOUT_SH]),
-            Entry::Separator,
-            mk("restart", "Restart", &["sh", "-c", crate::REBOOT_SH]),
-            mk("power", "Shut down", &["sh", "-c", crate::POWEROFF_SH]),
         ];
-        menu::popup(&self.rail, None, gtk4::PositionType::Right, &self.ctx, v);
+        self.rail_menu(at, v);
     }
 
     // ---- A-Z list ----------------------------------------------------------
@@ -761,14 +820,15 @@ impl Pane {
             let g = gtk4::GestureClick::new();
             g.set_button(3);
             let rw = row.clone();
-            g.connect_released(move |_, _, _, _| {
+            g.connect_released(move |_, _, x, y| {
                 let Some(m) = m2.upgrade() else { return };
                 let (ma, ia) = (m.clone(), id2.clone());
                 let (mb, ib) = (m.clone(), id2.clone());
+                // At the pointer, opening downward (Windows 10).
                 menu::popup(
                     &rw,
-                    None,
-                    gtk4::PositionType::Right,
+                    Some(gdk::Rectangle::new(x as i32, y as i32, 1, 1)),
+                    gtk4::PositionType::Bottom,
                     &m.ctx,
                     vec![
                         Entry::item(Some("start"), "Open", move || ma.launch(&ia)),
@@ -777,6 +837,15 @@ impl Pane {
                 );
             });
             row.add_controller(g);
+            // Drag onto the tiles to pin (onto a tile: placed before it).
+            let src = gtk4::DragSource::new();
+            src.set_actions(gdk::DragAction::COPY);
+            let payload = format!("app:{}", a.id);
+            src.connect_prepare(move |_, _, _| {
+                Some(gdk::ContentProvider::for_value(&payload.to_value()))
+            });
+            drag_icon_from(&src, row.upcast_ref());
+            row.add_controller(src);
             self.list_box.append(&row);
         }
     }
@@ -836,6 +905,9 @@ impl Pane {
         self.jump.set_visible(false);
         self.set_rail(false);
         self.pages.set_visible_child_name("search");
+        if self.search_entry.text().is_empty() {
+            self.update_search("");
+        }
         self.search_entry.grab_focus();
     }
 
@@ -847,13 +919,33 @@ impl Pane {
         ids.clear();
         let query = query.trim();
         self.search_status.set_visible(false);
+        // Nothing typed yet (Windows 10): "Top apps", the pinned tiles.
+        let top: Vec<String> = if query.is_empty() {
+            let mut seen = std::collections::HashSet::new();
+            self.groups
+                .borrow()
+                .iter()
+                .flat_map(|g| g.tiles.iter().map(|t| t.app.clone()))
+                .filter(|id| seen.insert(id.clone()))
+                .collect()
+        } else {
+            Vec::new()
+        };
         if query.is_empty() {
-            return;
+            self.search_status.set_label("Top apps");
+            self.search_status.set_visible(!top.is_empty());
         }
         let apps = self.ctx.registry.apps();
-        let matches = search_apps(apps, query, apps.len())
+        let hits: Vec<_> = if query.is_empty() {
+            top.iter().filter_map(|id| self.ctx.registry.get(id)).collect()
+        } else {
+            search_apps(apps, query, apps.len())
+                .into_iter()
+                .filter_map(|hit| self.ctx.registry.get(&hit.app_id))
+                .collect()
+        };
+        let matches = hits
             .into_iter()
-            .filter_map(|hit| self.ctx.registry.get(&hit.app_id))
             .filter(|app| !app.no_display)
             .take(self.ctx.cfg.launcher.search_limit.max(1));
         for app in matches {
@@ -865,10 +957,10 @@ impl Pane {
             self.search_results.append(&row);
             ids.push(app.id.clone());
         }
-        if ids.is_empty() {
+        if ids.is_empty() && !query.is_empty() {
             self.search_status.set_label("No matching apps");
             self.search_status.set_visible(true);
-        } else {
+        } else if !ids.is_empty() {
             self.search_results
                 .select_row(self.search_results.row_at_index(0).as_ref());
         }
@@ -1018,17 +1110,18 @@ impl Pane {
             let g = gtk4::GestureClick::new();
             g.set_button(3);
             let bw = b.clone();
-            g.connect_released(move |_, _, _, _| {
+            g.connect_released(move |_, _, x, y| {
                 let Some(m) = m.upgrade() else { return };
                 let size = |s: TileSize, label: &str| {
                     let m = m.clone();
                     Entry::item(None, label, move || m.resize_tile(gi, ti, s))
                 };
                 let mu = m.clone();
+                // At the pointer, opening downward (Windows 10).
                 menu::popup(
                     &bw,
-                    None,
-                    gtk4::PositionType::Right,
+                    Some(gdk::Rectangle::new(x as i32, y as i32, 1, 1)),
+                    gtk4::PositionType::Bottom,
                     &m.ctx,
                     vec![
                         Entry::item(Some("unpin"), "Unpin from Start", move || {
@@ -1055,14 +1148,19 @@ impl Pane {
         src.connect_prepare(move |_, _, _| {
             Some(gdk::ContentProvider::for_value(&payload.to_value()))
         });
-        b.add_controller(src);
-        let dst = gtk4::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE);
+        drag_icon_from(&src, b.upcast_ref());
+            b.add_controller(src);
+        let dst = gtk4::DropTarget::new(glib::Type::STRING, gdk::DragAction::MOVE | gdk::DragAction::COPY);
         let m = Rc::downgrade(self);
         dst.connect_drop(move |_, v, _, _| {
             let Some(m) = m.upgrade() else { return false };
             let Ok(s) = v.get::<String>() else {
                 return false;
             };
+            if let Some(app) = s.strip_prefix("app:") {
+                m.pin_tile_at(app, gi, ti);
+                return true;
+            }
             let mut it = s.split(':').filter_map(|p| p.parse::<usize>().ok());
             let (Some(sg), Some(st)) = (it.next(), it.next()) else {
                 return false;
@@ -1116,6 +1214,32 @@ impl Pane {
         self.commit_tiles();
     }
 
+    /// Pin `id` before tile `ti` of group `gi` (moves it there if pinned).
+    fn pin_tile_at(self: &Rc<Self>, id: &str, gi: usize, ti: usize) {
+        {
+            let mut g = self.groups.borrow_mut();
+            if gi >= g.len() {
+                return;
+            }
+            let mut tile = Tile {
+                app: id.to_string(),
+                size: TileSize::Small,
+            };
+            let mut at = ti;
+            for (i, grp) in g.iter_mut().enumerate() {
+                if let Some(j) = grp.tiles.iter().position(|t| t.app == id) {
+                    tile = grp.tiles.remove(j);
+                    if i == gi && j < at {
+                        at -= 1;
+                    }
+                }
+            }
+            let at = at.min(g[gi].tiles.len());
+            g[gi].tiles.insert(at, tile);
+        }
+        self.commit_tiles();
+    }
+
     fn pin_tile(self: &Rc<Self>, id: &str) {
         {
             let mut g = self.groups.borrow_mut();
@@ -1155,4 +1279,26 @@ mod tests {
         ]);
         assert_eq!(p, vec![(0, 0), (2, 0), (2, 1), (0, 2)]);
     }
+}
+
+/// Drag `widget`'s own look under the pointer, where it was grabbed, instead
+/// of GTK's default (the payload text).
+fn drag_icon_from(src: &gtk4::DragSource, widget: &gtk4::Widget) {
+    // `prepare` is first-wins (the payload handler), so the grab point comes
+    // from a press watcher that never claims the event.
+    let at = Rc::new(std::cell::Cell::new((0.0, 0.0)));
+    let press = gtk4::GestureClick::new();
+    press.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    let at2 = at.clone();
+    press.connect_pressed(move |g, _, x, y| {
+        at2.set((x, y));
+        g.set_state(gtk4::EventSequenceState::Denied);
+    });
+    widget.add_controller(press);
+    let w = widget.downgrade();
+    src.connect_drag_begin(move |s, _| {
+        let Some(w) = w.upgrade() else { return };
+        let (x, y) = at.get();
+        s.set_icon(Some(&gtk4::WidgetPaintable::new(Some(&w))), x as i32, y as i32);
+    });
 }

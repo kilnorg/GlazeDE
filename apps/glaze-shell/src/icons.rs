@@ -155,6 +155,123 @@ thread_local! {
     static OS: OsRelease = OsRelease::load();
 }
 
+/// The distribution's own small menu mark, if it ships one: the `LOGO=`
+/// icon from os-release, else `/usr/share/pixmaps/<ID>-menu-icon.png` (Kedi's
+/// cat) or `<ID>-logo.png`/`.svg`. Used as a mask, so any colour works.
+pub fn distro_mark_path() -> Option<PathBuf> {
+    OS.with(|os| {
+        let mut names: Vec<String> = Vec::new();
+        if !os.logo.is_empty() {
+            names.push(os.logo.clone());
+        }
+        if !os.id.is_empty() {
+            names.push(format!("{}-menu-icon", os.id));
+            names.push(format!("{}-logo", os.id));
+        }
+        for name in &names {
+            for ext in ["svg", "png"] {
+                let p = PathBuf::from(format!("/usr/share/pixmaps/{name}.{ext}"));
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+            for dir in [
+                "/usr/share/icons/hicolor/scalable/apps",
+                "/usr/share/icons/hicolor/256x256/apps",
+            ] {
+                for ext in ["svg", "png"] {
+                    let p = PathBuf::from(format!("{dir}/{name}.{ext}"));
+                    if p.is_file() {
+                        return Some(p);
+                    }
+                }
+            }
+        }
+        None
+    })
+}
+
+/// The distribution mark alone, cropped to what is drawn, fitted in a
+/// `px` square and drawn in `fg` (its alpha; light marks keep their shading).
+pub fn distro_mark(mark: &std::path::Path, px: i32, fg: Color) -> Option<gdk::Texture> {
+    let inner = px;
+    // Crop the mark to what is drawn (menu icons carry wide margins), then
+    // fit it in the square, so its strokes stay readable at taskbar size.
+    let full = gdk_pixbuf::Pixbuf::from_file_at_scale(mark, 256, 256, true).ok()?;
+    let full = full.add_alpha(false, 0, 0, 0).ok()?;
+    let (fw, fh, fs) = (
+        full.width() as usize,
+        full.height() as usize,
+        full.rowstride() as usize,
+    );
+    let (mut x0, mut y0, mut x1, mut y1) = (fw, fh, 0usize, 0usize);
+    {
+        let b = full.read_pixel_bytes();
+        for y in 0..fh {
+            for x in 0..fw {
+                if b[y * fs + x * 4 + 3] > 24 {
+                    x0 = x0.min(x);
+                    y0 = y0.min(y);
+                    x1 = x1.max(x + 1);
+                    y1 = y1.max(y + 1);
+                }
+            }
+        }
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let (cw, ch) = ((x1 - x0) as i32, (y1 - y0) as i32);
+    let crop = full.new_subpixbuf(x0 as i32, y0 as i32, cw, ch);
+    let k = f64::from(inner) / f64::from(cw.max(ch));
+    let (sw, sh) = (
+        ((f64::from(cw) * k).round() as i32).max(1),
+        ((f64::from(ch) * k).round() as i32).max(1),
+    );
+    let m = crop.scale_simple(sw, sh, gdk_pixbuf::InterpType::Hyper)?;
+    let (w, h, stride, n) = (
+        m.width(),
+        m.height(),
+        m.rowstride() as usize,
+        m.n_channels() as usize,
+    );
+    let rgb = fg.to_rgb();
+    let (fr, fg_, fb) = (rgb.r, rgb.g, rgb.b);
+    // Black marks are drawn by their alpha alone; light marks keep their
+    // shading (alpha times lightness) so anti-aliased greys stay soft.
+    let mut dark = true;
+    {
+        let bytes = unsafe { m.pixels() };
+        'scan: for y in 0..h as usize {
+            for x in 0..w as usize {
+                let p = &bytes[y * stride + x * n..][..4];
+                if p[3] > 128 && (p[0] as u16 + p[1] as u16 + p[2] as u16) > 3 * 96 {
+                    dark = false;
+                    break 'scan;
+                }
+            }
+        }
+        for y in 0..h as usize {
+            for x in 0..w as usize {
+                let p = &mut bytes[y * stride + x * n..][..4];
+                let light = (p[0] as u32 + p[1] as u32 + p[2] as u32) / 3;
+                // Lightness only matters for shading inside the mark; its
+                // brightest strokes get full strength.
+                let a = if dark {
+                    p[3] as u32
+                } else {
+                    p[3] as u32 * (light + 64).min(255) / 255
+                };
+                p[0] = fr;
+                p[1] = fg_;
+                p[2] = fb;
+                p[3] = a.min(255) as u8;
+            }
+        }
+    }
+    Some(gdk::Texture::for_pixbuf(&m))
+}
+
 /// Branding for this machine from os-release plus `[branding]`.
 pub fn brand(cfg: &BrandingConfig) -> Brand {
     OS.with(|os| Brand::resolve(os, cfg))

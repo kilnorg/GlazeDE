@@ -21,7 +21,7 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use calloop::timer::{TimeoutAction, Timer};
@@ -393,6 +393,7 @@ pub fn scan_connectors(state: &mut State) {
                 removed.push(s.output);
             }
         }
+        let saved = saved_outputs();
         for conn in res.connectors() {
             if gpu.surfaces.values().any(|s| s.connector == *conn) {
                 continue;
@@ -403,7 +404,15 @@ pub fn scan_connectors(state: &mut State) {
             if info.state() != connector::State::Connected {
                 continue;
             }
-            let Some(mode) = pick_mode(info.modes()) else {
+            let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
+            let remembered = saved.get(&name).cloned().unwrap_or_default();
+            let mode = remembered
+                .mode
+                .as_ref()
+                .and_then(|m| find_mode(info.modes(), m))
+                .filter(|_| std::env::var_os("GLAZE_OUTPUT_MODE").is_none())
+                .or_else(|| pick_mode(info.modes()));
+            let Some(mode) = mode else {
                 warn!(?conn, "connected connector without modes");
                 continue;
             };
@@ -419,7 +428,6 @@ pub fn scan_connectors(state: &mut State) {
                 warn!(?conn, "no free CRTC for connector");
                 continue;
             };
-            let name = format!("{}-{}", info.interface().as_str(), info.interface_id());
             let surface = match gpu.drm.create_surface(crtc, mode, &[*conn]) {
                 Ok(s) => s,
                 Err(e) => {
@@ -439,12 +447,22 @@ pub fn scan_connectors(state: &mut State) {
             );
             let out_mode = Mode::from(mode);
             output.set_preferred(out_mode);
-            output.change_current_state(
-                Some(out_mode),
-                Some(Transform::Normal),
-                Some(output_scale()),
-                None,
-            );
+            let transform = remembered
+                .transform
+                .as_deref()
+                .and_then(|t| TRANSFORMS.iter().find(|(n, _)| *n == t))
+                .map_or(Transform::Normal, |(_, v)| *v);
+            let scale = match remembered
+                .scale
+                .filter(|v| v.is_finite() && (0.5..=4.0).contains(v))
+            {
+                Some(v) if (v - v.round()).abs() < 1e-6 => {
+                    smithay::output::Scale::Integer(v.round() as i32)
+                }
+                Some(v) => smithay::output::Scale::Fractional(v),
+                None => output_scale(),
+            };
+            output.change_current_state(Some(out_mode), Some(transform), Some(scale), None);
             let allocator = GbmAllocator::new(
                 gpu.gbm.clone(),
                 GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
@@ -504,10 +522,13 @@ pub fn scan_connectors(state: &mut State) {
             .filter_map(|o| state.space.output_geometry(o))
             .map(|g| (g.loc.x, g.size.w))
             .collect();
-        let x = crate::wm::next_output_x(&existing);
-        output.change_current_state(None, None, None, Some((x, 0).into()));
+        let pos = saved_outputs()
+            .get(&output.name())
+            .and_then(|s| s.position)
+            .unwrap_or((crate::wm::next_output_x(&existing), 0));
+        output.change_current_state(None, None, None, Some(pos.into()));
         let _global = output.create_global::<State>(&state.display_handle);
-        state.space.map_output(&output, (x, 0));
+        state.space.map_output(&output, pos);
         state.outputs.push(output.clone());
         if state.output.is_none() {
             state.output = Some(output);
@@ -648,11 +669,12 @@ fn render_surface(state: &mut State, crtc: crtc::Handle) {
                 state.palette.desktop.premultiplied()
             };
             let elements = crate::render::output_elements(&mut gpu.renderer, state, &s.output);
+            crate::screencopy::serve(state, &mut gpu.renderer, &s.output, &elements, clear);
             let t_elems = t0.elapsed();
             let n_elems = elements.len();
             // Optionally compose in an offscreen texture, then copy only the
             // damage into the scan-out buffer as one opaque texture.
-            let composed = if direct_render() {
+            let composed = if direct_render() || s.output.current_transform() != Transform::Normal {
                 None
             } else {
                 compose_offscreen(&mut gpu.renderer, s, &elements, clear)
@@ -939,4 +961,234 @@ pub fn change_vt(data: &mut UdevData, vt: i32) {
     if let Err(e) = data.session.change_vt(vt) {
         warn!(vt, %e, "VT switch failed");
     }
+}
+
+// ---- Settings > Displays ---------------------------------------------------
+
+use crate::control::{ModeMsg, OutputSetting};
+
+const TRANSFORMS: [(&str, Transform); 8] = [
+    ("normal", Transform::Normal),
+    ("90", Transform::_90),
+    ("180", Transform::_180),
+    ("270", Transform::_270),
+    ("flipped", Transform::Flipped),
+    ("flipped-90", Transform::Flipped90),
+    ("flipped-180", Transform::Flipped180),
+    ("flipped-270", Transform::Flipped270),
+];
+
+fn transform_name(t: Transform) -> &'static str {
+    TRANSFORMS
+        .iter()
+        .find(|(_, v)| *v == t)
+        .map_or("normal", |(n, _)| n)
+}
+
+fn outputs_file() -> PathBuf {
+    glaze_common::paths::glaze_config_dir().join("outputs.json")
+}
+
+/// Saved per-output settings, by output name.
+fn saved_outputs() -> HashMap<String, OutputSetting> {
+    read_saved_outputs().unwrap_or_default()
+}
+
+/// `Err` when the file exists but cannot be read or parsed.
+fn read_saved_outputs() -> Result<HashMap<String, OutputSetting>, String> {
+    match std::fs::read_to_string(outputs_file()) {
+        Ok(t) => serde_json::from_str(&t).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(HashMap::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn save_output(name: &str, setting: &OutputSetting) {
+    // A damaged file is left alone: rewriting it would drop every other
+    // output's settings.
+    let mut all = match read_saved_outputs() {
+        Ok(all) => all,
+        Err(e) => {
+            warn!(path = %outputs_file().display(), error = %e, "output settings not saved");
+            return;
+        }
+    };
+    let merged = all.get(name).cloned().unwrap_or_default().merged(setting);
+    all.insert(name.to_string(), merged);
+    let path = outputs_file();
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let tmp = path.with_extension("json.tmp");
+    let ok = serde_json::to_string_pretty(&all)
+        .ok()
+        .is_some_and(|t| std::fs::write(&tmp, t).is_ok() && std::fs::rename(&tmp, &path).is_ok());
+    if !ok {
+        warn!(path = %path.display(), "could not save output settings");
+    }
+}
+
+fn hz(m: &smithay::reexports::drm::control::Mode) -> f64 {
+    f64::from(Mode::from(*m).refresh) / 1000.0
+}
+
+/// The connector mode closest to `want` (same size; nearest refresh, or the
+/// highest when `want.refresh` is 0).
+fn find_mode(
+    modes: &[smithay::reexports::drm::control::Mode],
+    want: &ModeMsg,
+) -> Option<smithay::reexports::drm::control::Mode> {
+    let (w, h) = (want.width, want.height);
+    let same = modes
+        .iter()
+        .filter(|m| i32::from(m.size().0) == w && i32::from(m.size().1) == h);
+    if want.refresh > 0.0 {
+        same.min_by(|a, b| {
+            (hz(a) - want.refresh)
+                .abs()
+                .total_cmp(&(hz(b) - want.refresh).abs())
+        })
+    } else {
+        same.max_by(|a, b| hz(a).total_cmp(&hz(b)))
+    }
+    .copied()
+}
+
+/// Outputs in the `wlr-randr --json` shape Settings parses.
+pub fn outputs_json(state: &State) -> serde_json::Value {
+    let Some(gpu) = udev_data(state).and_then(|d| d.gpu.as_ref()) else {
+        return serde_json::json!([]);
+    };
+    let mut list: Vec<(String, serde_json::Value)> = gpu
+        .surfaces
+        .values()
+        .map(|s| {
+            let o = &s.output;
+            let current = o.current_mode();
+            let mut seen = Vec::new();
+            let modes: Vec<serde_json::Value> = gpu
+                .drm
+                .get_connector(s.connector, false)
+                .map(|c| c.modes().to_vec())
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|m| {
+                    let mm = Mode::from(*m);
+                    // Interlaced/duplicate timings look the same to a user.
+                    let key = (mm.size.w, mm.size.h, mm.refresh);
+                    if seen.contains(&key) {
+                        return None;
+                    }
+                    seen.push(key);
+                    Some(serde_json::json!({
+                        "width": mm.size.w,
+                        "height": mm.size.h,
+                        "refresh": hz(m),
+                        "preferred": m.mode_type().contains(ModeTypeFlags::PREFERRED),
+                        "current": Some(mm) == current,
+                    }))
+                })
+                .collect();
+            let pos = state
+                .space
+                .output_geometry(o)
+                .map_or((0, 0), |g| (g.loc.x, g.loc.y));
+            let props = o.physical_properties();
+            (
+                o.name(),
+                serde_json::json!({
+                    "name": o.name(),
+                    "description": props.model,
+                    "make": props.make,
+                    "model": props.model,
+                    "enabled": true,
+                    "modes": modes,
+                    "position": {"x": pos.0, "y": pos.1},
+                    "transform": transform_name(o.current_transform()),
+                    "scale": o.current_scale().fractional_scale(),
+                }),
+            )
+        })
+        .collect();
+    list.sort_by(|a, b| a.0.cmp(&b.0));
+    serde_json::Value::Array(list.into_iter().map(|(_, v)| v).collect())
+}
+
+/// Apply `setting` to the output `name` live; with `save`, also remember it
+/// for the next session (Settings saves only once the user keeps it).
+pub fn set_output(
+    state: &mut State,
+    name: &str,
+    setting: &OutputSetting,
+    save: bool,
+) -> Result<(), String> {
+    let transform = match &setting.transform {
+        Some(t) => Some(
+            TRANSFORMS
+                .iter()
+                .find(|(n, _)| n == t)
+                .map(|(_, v)| *v)
+                .ok_or_else(|| format!("unknown transform {t}"))?,
+        ),
+        None => None,
+    };
+    if let Some(s) = setting.scale {
+        if !(s.is_finite() && (0.5..=4.0).contains(&s)) {
+            return Err(format!("scale {s} out of range"));
+        }
+    }
+    let output = {
+        let gpu = udev_data_mut(state)
+            .and_then(|d| d.gpu.as_mut())
+            .ok_or("no GPU")?;
+        let s = gpu
+            .surfaces
+            .values_mut()
+            .find(|s| s.output.name() == name)
+            .ok_or_else(|| format!("no output {name}"))?;
+        if let Some(want) = &setting.mode {
+            let modes = gpu
+                .drm
+                .get_connector(s.connector, false)
+                .map_err(|e| e.to_string())?
+                .modes()
+                .to_vec();
+            let m = find_mode(&modes, want)
+                .ok_or_else(|| format!("{name} has no {}x{} mode", want.width, want.height))?;
+            if Some(Mode::from(m)) != s.output.current_mode() {
+                s.compositor
+                    .use_mode(m)
+                    .map_err(|e| format!("mode change failed: {e:?}"))?;
+                s.output
+                    .change_current_state(Some(Mode::from(m)), None, None, None);
+                s.refresh = Duration::from_secs_f64(1.0 / hz(&m).max(1.0));
+                s.offscreen = None;
+            }
+        }
+        s.dirty = true;
+        s.output.clone()
+    };
+    let scale = setting.scale.map(|v| {
+        if (v - v.round()).abs() < 1e-6 {
+            smithay::output::Scale::Integer(v.round() as i32)
+        } else {
+            smithay::output::Scale::Fractional(v)
+        }
+    });
+    let position = setting
+        .position
+        .map(|(x, y)| smithay::utils::Point::from((x, y)));
+    output.change_current_state(None, transform, scale, position);
+    if let Some(p) = position {
+        state.space.map_output(&output, p);
+    }
+    smithay::desktop::layer_map_for_output(&output).arrange();
+    state.update_work_area();
+    state.apply_layout(true);
+    state.needs_redraw = true;
+    if save {
+        save_output(name, setting);
+    }
+    info!(output = name, ?setting, save, "output changed");
+    Ok(())
 }
