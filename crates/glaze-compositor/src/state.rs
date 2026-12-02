@@ -32,7 +32,7 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::backend::{ClientData, ClientId, DisconnectReason};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::utils::{Logical, Point, Size, SERIAL_COUNTER};
+use smithay::utils::{Logical, Point, Serial, Size, SERIAL_COUNTER};
 use smithay::wayland::compositor::{with_states, CompositorClientState, CompositorState};
 use smithay::wayland::foreign_toplevel_list::{ForeignToplevelHandle, ForeignToplevelListState};
 use smithay::wayland::fractional_scale::FractionalScaleManagerState;
@@ -92,7 +92,7 @@ pub struct WindowEntry {
     /// animation ends.
     pub shown: bool,
     pub title_state: Option<TitleState>,
-    pub title_buffer: Option<MemoryRenderBuffer>,
+    pub title_buffer: Option<TitleBuffer>,
     pub hovered: Option<Button>,
     pub pressed: Option<Button>,
     pub ext_handle: Option<ForeignToplevelHandle>,
@@ -102,7 +102,7 @@ pub struct WindowEntry {
     /// Snapshot (old outer rect + textures) shown during a size morph.
     pub morph: Option<(Rect, Vec<GhostSurface>)>,
     /// Previous title bar and when the crossfade to the new one started.
-    pub prev_title: Option<(MemoryRenderBuffer, Duration)>,
+    pub prev_title: Option<(TitleBuffer, Duration)>,
 }
 
 impl WindowEntry {
@@ -168,12 +168,19 @@ pub struct GhostSurface {
     pub transform: smithay::utils::Transform,
 }
 
+/// A painted title bar and its size in logical pixels (scale 1).
+#[derive(Clone)]
+pub struct TitleBuffer {
+    pub buffer: MemoryRenderBuffer,
+    pub size: (i32, i32),
+}
+
 /// A window that is gone but still animating out.
 pub struct Ghost {
     pub rest: Rect,
     pub insets: Insets,
     pub surfaces: Vec<GhostSurface>,
-    pub title_buffer: Option<MemoryRenderBuffer>,
+    pub title_buffer: Option<TitleBuffer>,
     pub parts: FrameParts,
     pub anim: WindowAnim,
 }
@@ -224,6 +231,7 @@ pub struct State {
     pub fractional_scale_state: FractionalScaleManagerState,
     pub foreign_toplevel_list_state: ForeignToplevelListState,
     pub wlr_foreign_toplevel: WlrForeignToplevelState,
+    pub screencopy: crate::screencopy::ScreencopyState,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub xwayland_shell_state: smithay::wayland::xwayland_shell::XWaylandShellState,
@@ -243,6 +251,15 @@ pub struct State {
     pub seat: Seat<Self>,
     pub pointer: PointerHandle<Self>,
     pub cursor_status: CursorImageStatus,
+    /// Icon of a client drag-and-drop in progress (drawn at the pointer).
+    pub dnd_icon: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
+    /// The icon's hotspot: the sum of its surface offsets (`wl_surface.offset`).
+    pub dnd_icon_offset: smithay::utils::Point<i32, smithay::utils::Logical>,
+    /// The latest pointer button press, for drags started inside a popup.
+    pub last_press: Option<Serial>,
+    /// A drag started inside a grabbing popup: give the popup its grab back
+    /// once the drag ends.
+    pub dnd_from_popup: bool,
     pub pointer_location: Point<f64, Logical>,
 
     pub space: Space<Window>,
@@ -395,6 +412,7 @@ impl State {
         let fractional_scale_state = FractionalScaleManagerState::new::<Self>(dh);
         let foreign_toplevel_list_state = ForeignToplevelListState::new::<Self>(dh);
         let wlr_foreign_toplevel = WlrForeignToplevelState::new(dh);
+        let screencopy = crate::screencopy::ScreencopyState::new(dh);
         let cursor_shape_state =
             smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(dh);
         let xwayland_shell_state =
@@ -433,7 +451,7 @@ impl State {
              zxdg_decoration_manager_v1, zwlr_layer_shell_v1, wp_viewporter, \
              wp_fractional_scale_manager_v1, ext_foreign_toplevel_list_v1, \
              zwlr_foreign_toplevel_manager_v1, wp_cursor_shape_manager_v1, ext_session_lock_manager_v1, \
-             org_kde_kwin_server_decoration_manager, zwlr_data_control_manager_v1"
+             org_kde_kwin_server_decoration_manager, zwlr_data_control_manager_v1, zwlr_screencopy_manager_v1"
         );
 
         Ok(Self {
@@ -459,6 +477,7 @@ impl State {
             fractional_scale_state,
             foreign_toplevel_list_state,
             wlr_foreign_toplevel,
+            screencopy,
             cursor_shape_state,
             session_lock_state,
             xwayland_shell_state,
@@ -473,6 +492,10 @@ impl State {
             seat,
             pointer,
             cursor_status: CursorImageStatus::default_named(),
+            dnd_icon: None,
+            dnd_icon_offset: (0, 0).into(),
+            last_press: None,
+            dnd_from_popup: false,
             pointer_location: Point::from((0.0, 0.0)),
             space: Space::default(),
             output: None,
@@ -940,16 +963,6 @@ impl State {
             std::cmp::Ordering::Equal => 0,
         };
         self.last_workspace = ws_now;
-        let mut morph_wanted: Vec<(usize, Rect)> = Vec::new();
-        // Snapshot morphs draw scaled textures (slow on llvmpipe): only when
-        // recent frames are fast and the intensity is normal or high;
-        // otherwise the window glides at its final size.
-        let morph_affordable = !self.motion.low_power
-            && self.frame_ema_ms < 18.0
-            && matches!(
-                self.motion.intensity,
-                crate::anim::Intensity::Normal | crate::anim::Intensity::High
-            );
         let now = self.now();
         let targets = self.wm.targets();
         let focused = self.wm.focused().map(str::to_owned);
@@ -1027,14 +1040,6 @@ impl State {
                                 Some(a) => a.sample(now).rect,
                                 None => RectF::from(entry.rest.unwrap_or(rect)),
                             };
-                            let old = entry.rest.unwrap_or(rect);
-                            if (old.w, old.h) != (rect.w, rect.h)
-                                && running.is_none()
-                                && morph_affordable
-                            {
-                                // Size changes: morph a frozen snapshot.
-                                morph_wanted.push((i, old));
-                            }
                             entry.anim = Some(WindowAnim::moving(from, rect, now, &motion));
                         }
                     }
@@ -1083,18 +1088,6 @@ impl State {
                         }
                     }
                 }
-            }
-        }
-
-        // Frozen snapshots for size-changing moves (maximise, snap, tiling,
-        // fullscreen): the old content scales into the new rect instead of
-        // jumping while the client re-renders at its new size.
-        for (i, old) in morph_wanted {
-            let window = self.windows[i].window.clone();
-            let surfaces = self.capture_surfaces(&window);
-            if !surfaces.is_empty() {
-                let e = &mut self.windows[i];
-                e.morph = Some((old, surfaces));
             }
         }
 
@@ -1229,8 +1222,17 @@ impl State {
                 continue;
             };
             let managed = self.wm.get(&id);
+            // Paint at the width the frame is drawn at: around the buffer the
+            // client actually committed (see `render`), else the rest rect.
+            let ins = entry.insets(&self.wm);
+            let actual = entry.window.geometry().size;
+            let width = if actual.w > 0 {
+                actual.w + ins.left + ins.right
+            } else {
+                rest.w
+            };
             let state = TitleState {
-                width: rest.w,
+                width,
                 title: managed.map(|w| w.title.clone()).unwrap_or_default(),
                 focused: focused.as_deref() == Some(id.as_str()),
                 hovered: entry.hovered,
@@ -1256,14 +1258,17 @@ impl State {
                     (0, 5).into(),
                     (canvas.width, (canvas.height - 5).max(0)).into(),
                 );
-                entry.title_buffer = Some(MemoryRenderBuffer::from_slice(
-                    &canvas.data,
-                    smithay::backend::allocator::Fourcc::Argb8888,
-                    (canvas.width, canvas.height),
-                    1,
-                    smithay::utils::Transform::Normal,
-                    Some(vec![opaque]),
-                ));
+                entry.title_buffer = Some(TitleBuffer {
+                    buffer: MemoryRenderBuffer::from_slice(
+                        &canvas.data,
+                        smithay::backend::allocator::Fourcc::Argb8888,
+                        (canvas.width, canvas.height),
+                        1,
+                        smithay::utils::Transform::Normal,
+                        Some(vec![opaque]),
+                    ),
+                    size: (canvas.width, canvas.height),
+                });
                 entry.title_state = Some(state);
                 self.needs_redraw = true;
             }
@@ -1611,7 +1616,17 @@ smithay::delegate_compositor!(State);
 smithay::delegate_shm!(State);
 smithay::delegate_output!(State);
 smithay::delegate_seat!(State);
-smithay::delegate_data_device!(State);
+// `delegate_data_device!` minus `wl_data_device`, which goes through
+// `handlers::seat` first (drags from inside a grabbing popup).
+smithay::reexports::wayland_server::delegate_global_dispatch!(State: [
+    smithay::reexports::wayland_server::protocol::wl_data_device_manager::WlDataDeviceManager: ()
+] => smithay::wayland::selection::data_device::DataDeviceState);
+smithay::reexports::wayland_server::delegate_dispatch!(State: [
+    smithay::reexports::wayland_server::protocol::wl_data_device_manager::WlDataDeviceManager: ()
+] => smithay::wayland::selection::data_device::DataDeviceState);
+smithay::reexports::wayland_server::delegate_dispatch!(State: [
+    smithay::reexports::wayland_server::protocol::wl_data_source::WlDataSource: smithay::wayland::selection::data_device::DataSourceUserData
+] => smithay::wayland::selection::data_device::DataDeviceState);
 smithay::delegate_primary_selection!(State);
 smithay::delegate_xdg_shell!(State);
 smithay::delegate_xdg_decoration!(State);

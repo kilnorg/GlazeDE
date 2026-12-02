@@ -159,7 +159,7 @@ impl Page {
         match self {
             Page::Appearance | Page::Wallpaper | Page::LoginScreen | Page::Animation => {
                 Category::Personalise
-            },
+            }
             Page::Taskbar | Page::StartMenu | Page::Windows => Category::Desktop,
             _ => Category::System,
         }

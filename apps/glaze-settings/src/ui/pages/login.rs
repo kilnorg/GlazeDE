@@ -9,8 +9,8 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
 
-use crate::catalog::Page;
 use super::wallpaper::{load_thumb, THUMB_H, THUMB_W};
+use crate::catalog::Page;
 use crate::ui::widgets::{self, Card, PageBuilder};
 use crate::ui::App;
 
@@ -51,9 +51,10 @@ fn parse_key(text: &str, key: &str) -> Option<String> {
 
 /// Background the greeter shows without Glaze's override.
 fn distro_background() -> Option<PathBuf> {
-    let mut files: Vec<PathBuf> = std::fs::read_dir("/usr/share/lightdm/lightdm-gtk-greeter.conf.d")
-        .map(|rd| rd.flatten().map(|e| e.path()).collect())
-        .unwrap_or_default();
+    let mut files: Vec<PathBuf> =
+        std::fs::read_dir("/usr/share/lightdm/lightdm-gtk-greeter.conf.d")
+            .map(|rd| rd.flatten().map(|e| e.path()).collect())
+            .unwrap_or_default();
     files.sort();
     files.push(PathBuf::from("/etc/lightdm/lightdm-gtk-greeter.conf"));
     files
@@ -190,7 +191,10 @@ pub fn build(app: &App) -> gtk::Widget {
     let bg = distro_background();
     let tiles: Vec<(gtk::Button, &'static str)> = vec![
         (tile(app, &distro_name(), bg, !glaze_on), "default"),
-        (tile(app, "Glaze", Some(PathBuf::from(GLAZE_PREVIEW)), glaze_on), "glaze"),
+        (
+            tile(app, "Glaze", Some(PathBuf::from(GLAZE_PREVIEW)), glaze_on),
+            "glaze",
+        ),
     ];
     for (b, id) in &tiles {
         row.append(b);
@@ -198,7 +202,11 @@ pub fn build(app: &App) -> gtk::Widget {
         let id: &'static str = id;
         let all = tiles.clone();
         b.connect_clicked(move |_| {
-            let was = if Path::new(OVERRIDE).is_file() { "glaze" } else { "default" };
+            let was = if Path::new(OVERRIDE).is_file() {
+                "glaze"
+            } else {
+                "default"
+            };
             if was == id {
                 return;
             }
@@ -218,7 +226,11 @@ pub fn build(app: &App) -> gtk::Widget {
                 let ok = proc.wait_check_future().await.is_ok();
                 if !ok {
                     // Cancelled or refused: the file decides what is shown.
-                    let now = if Path::new(OVERRIDE).is_file() { "glaze" } else { "default" };
+                    let now = if Path::new(OVERRIDE).is_file() {
+                        "glaze"
+                    } else {
+                        "default"
+                    };
                     select(&all, now);
                     if proc.exit_status() != 126 {
                         a.toast_error("Couldn't change the login screen.");
@@ -240,7 +252,10 @@ mod tests {
     #[test]
     fn last_uncommented_value_wins() {
         let t = "[Seat:*]\n#greeter-session=example\ngreeter-session=nody-greeter\n greeter-session = lightdm-gtk-greeter\n";
-        assert_eq!(parse_key(t, "greeter-session").as_deref(), Some("lightdm-gtk-greeter"));
+        assert_eq!(
+            parse_key(t, "greeter-session").as_deref(),
+            Some("lightdm-gtk-greeter")
+        );
         assert_eq!(parse_key("[greeter]\n", "background"), None);
     }
 }

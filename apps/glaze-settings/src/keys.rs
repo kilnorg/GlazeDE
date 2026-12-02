@@ -37,12 +37,19 @@ const fn a(
 
 use Kind::{Family, Single};
 
-pub const ACTIONS: [Action; 21] = [
+pub const ACTIONS: [Action; 22] = [
     a(
         "keys.close-window",
         "Close window",
         "shortcut quit kill",
         "super+shift+q",
+        Single,
+    ),
+    a(
+        "keys.close-window-alt",
+        "Close window (Windows style)",
+        "shortcut quit kill alt f4",
+        "alt+f4",
         Single,
     ),
     a(

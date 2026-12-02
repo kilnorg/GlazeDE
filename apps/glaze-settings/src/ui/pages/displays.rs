@@ -120,7 +120,9 @@ pub fn build(app: &App) -> gtk::Widget {
     page.add(&arr.frame);
 
     for (i, o) in outs.iter().enumerate() {
-        let title = if o.description.is_empty() {
+        // The description falls back to the connector name when the monitor
+        // gives no make or model; don't print it twice.
+        let title = if o.description.is_empty() || o.description == o.name {
             o.name.clone()
         } else {
             format!("{} · {}", o.name, o.description)
@@ -255,6 +257,9 @@ pub fn build(app: &App) -> gtk::Widget {
         }
         let advanced = widgets::Advanced::new(app, Page::Displays);
         advanced.add(&r.root);
+        // Inside a card: line the expander up with the card's rows.
+        advanced.root.set_margin_start(16);
+        advanced.root.set_margin_end(16);
         card.add(&advanced.root);
         // Apply.
         let apply = gtk::Button::with_label("Apply");
@@ -285,6 +290,9 @@ pub fn build(app: &App) -> gtk::Widget {
 }
 
 fn run_change(tool: DisplayTool, name: &str, ch: &OutputChange) -> Result<(), String> {
+    if tool == DisplayTool::Glaze {
+        return sysinfo::glaze_set_output(name, ch, false);
+    }
     let (prog, args) = sysinfo::output_command(tool, name, ch);
     let refs: Vec<&str> = args.iter().map(String::as_str).collect();
     sysinfo::act(&prog, &refs)
@@ -340,10 +348,21 @@ fn apply_with_revert(app: &App, tool: DisplayTool, out: &Output, ch: OutputChang
     }
     {
         let (a, done, w) = (app.clone(), done.clone(), w.clone());
+        let (name, kept) = (out.name.clone(), ch.clone());
         keep.connect_clicked(move |_| {
             done.set(true);
             w.close();
-            a.toast("Display settings kept for this session", false);
+            // Glaze remembers a kept change for the next session; the other
+            // tools only change the running session.
+            let msg = if tool == DisplayTool::Glaze {
+                match sysinfo::glaze_set_output(&name, &kept, true) {
+                    Ok(()) => "Display settings saved",
+                    Err(_) => "Display settings kept for this session",
+                }
+            } else {
+                "Display settings kept for this session"
+            };
+            a.toast(msg, false);
             a.rebuild(Some("displays.resolution"));
         });
     }
