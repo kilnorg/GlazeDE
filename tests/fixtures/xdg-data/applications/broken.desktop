@@ -1,5 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Broken
-Comment=Intentionally invalid: no Exec, so it must never be launchable
-Icon=broken

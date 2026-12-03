@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User guide: Glaze documentation</title>
+<meta name="description" content="Glaze documentation: user guide.">
+<link rel="canonical" href="https://glaze.mandrusia.tech/docs/user-guide/">
+<link rel="icon" href="../../assets/glaze-mark.svg" type="image/svg+xml">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="../../"><img src="../../assets/glaze-mark.svg" alt="" width="26" height="26"><picture><source srcset="../../assets/glaze-wordmark-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../assets/glaze-wordmark.svg" alt="Glaze" height="20" style="height:20px"></picture></a>
+    <nav aria-label="Main">
+      <a href="../../">Overview</a>
+      <a href="../../desktop/">Desktop</a>
+      <a href="../../mobile/">Mobile</a>
+      <a href="../../docs/" aria-current="page">Docs</a>
+      <a href="https://taocilinux.org/">Taoci</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="docs"><nav class="docs-nav" aria-label="Documentation"><h2>Glaze documentation</h2><ul><li><a href="../user-guide/" aria-current="page">User guide</a></li><li><a href="../settings/">Settings app</a></li><li><a href="../architecture/">Architecture</a></li><li><a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/contributing.md">Contributing</a></li></ul></nav><article class="prose"><h1>User guide</h1>
+<nav class="toc" aria-label="Contents"><strong>Contents</strong>
+<ul>
+<li><a href="#1-what-works-today-and-what-does-not"
+id="toc-1-what-works-today-and-what-does-not">1. What works today, and
+what does not</a></li>
+<li><a href="#2-the-panel" id="toc-2-the-panel">2. The panel</a></li>
+<li><a href="#3-the-launcher" id="toc-3-the-launcher">3. The
+launcher</a></li>
+<li><a href="#4-themes-glaze-clay-and-glaze-classic"
+id="toc-4-themes-glaze-clay-and-glaze-classic">4. Themes: Glaze Clay and
+Glaze Classic</a></li>
+<li><a href="#5-clock-and-pinned-applications"
+id="toc-5-clock-and-pinned-applications">5. Clock and pinned
+applications</a></li>
+<li><a href="#6-configuration" id="toc-6-configuration">6.
+Configuration</a></li>
+<li><a href="#7-running-glaze-from-the-command-line"
+id="toc-7-running-glaze-from-the-command-line">7. Running Glaze from the
+command line</a></li>
+<li><a href="#8-honest-limitations" id="toc-8-honest-limitations">8.
+Honest limitations</a></li>
+<li><a href="#9-where-to-go-next" id="toc-9-where-to-go-next">9. Where
+to go next</a></li>
+</ul>
+</nav>
+
+<p>Glaze (from <strong>FedoraDE</strong>) is a native Fedora Wayland
+desktop environment for <code>x86_64</code> and <code>aarch64</code>.
+Its structure starts from the Windows 2000 desktop model — a bottom
+panel, a distinct start button, an application launcher with typed
+search, running-window tasks and a clock — and evolves it into a modern,
+restrained claymorphic interface. It is not a theme, not a browser UI
+and not a mockup; every part is native Rust, GTK4 and Wayland.</p>
+<blockquote>
+<p><strong>Current state:</strong> Glaze is an early, honest work in
+progress. This guide describes both the parts that work today and the
+interaction model that the shell implements as it lands. For the
+precise, evidence-backed list of what is built and tested right now,
+always read <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/PROJECT_STATUS.md"><code>PROJECT_STATUS.md</code></a>. Do not
+treat this guide as a claim that every surface is finished.</p>
+</blockquote>
+<hr />
+<h2 id="1-what-works-today-and-what-does-not">1. What works today, and
+what does not</h2>
+<p>Read <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/PROJECT_STATUS.md"><code>PROJECT_STATUS.md</code></a> first —
+it is the source of truth. In summary:</p>
+<p><strong>Implemented and unit-tested (portable crates, run
+anywhere):</strong></p>
+<ul>
+<li>The design-token and theme system
+(<code>glaze-common::theme</code>): <strong>Glaze Clay</strong>
+(default) and <strong>Glaze Classic</strong>, each in light and dark,
+emitting GTK4 CSS.</li>
+<li>Versioned configuration with migration
+(<code>glaze-common::config</code>).</li>
+<li>The real <code>.desktop</code> application registry, XDG visibility
+rules, desktop-entry parsing and launcher search ranking
+(<code>glaze-service</code>).</li>
+<li>The shell-safe launch path: applications are launched from an argv
+vector and never through a shell (<code>glaze-service</code>).</li>
+<li>The session environment and the component supervisor with bounded
+respawn (<code>glaze-session</code>).</li>
+<li>The <strong><code>glaze</code> command-line client</strong>
+(<code>glaze-cli</code>): list and search the real application registry,
+print the exact launch argv, launch an application, read and write
+configuration, and send raw IPC requests. See <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/docs/man/glaze.1"><code>docs/man/glaze.1</code></a>.</li>
+</ul>
+<p><strong>In progress / not yet available — do not expect
+these:</strong></p>
+<ul>
+<li>The <strong>GTK4 shell</strong> (<code>glaze-shell</code>) that
+draws the panel and launcher. Its source tree is not yet present in the
+repository, so there is <strong>no panel to click today</strong>.</li>
+<li>The <strong>settings application</strong>
+(<code>glaze-settings</code>). Configure Glaze with
+<code>glaze config set</code>, by editing
+<code>~/.config/glaze/config.toml</code> (see §6), or with the settings
+app once it lands.</li>
+<li>The <strong>native compositor</strong>
+(<code>glaze-compositor</code>). Running it returns an explicit
+<code>unsupported</code> error; it does not start a session. The first
+runnable milestone targets an existing wlroots compositor (Sway) instead
+(see <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/docs/adr/ADR-0002-compositor-strategy.md"><code>docs/adr/ADR-0002-compositor-strategy.md</code></a>).</li>
+<li><strong>Installing Glaze as a login session.</strong> There is no
+RPM and no session entry yet. Glaze never edits your login manager,
+display manager or boot settings.</li>
+<li>Window task state, the system tray and notifications, XWayland,
+workspaces and multi-monitor support.</li>
+</ul>
+<p>If you are a developer who wants to build and test the portable parts
+today, see <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/docs/contributing.md"><code>docs/contributing.md</code></a>.</p>
+<hr />
+<h2 id="2-the-panel">2. The panel</h2>
+<p>The Glaze panel is the anchor of the desktop. It is intended to sit
+along the bottom edge by default and is laid out, left to right, as:</p>
+<table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Glaze button</strong></td>
+<td>The start button. Opens the launcher. Clearly shows when the
+launcher is open.</td>
+</tr>
+<tr>
+<td><strong>Pinned apps</strong></td>
+<td>Applications you have pinned, always visible.</td>
+</tr>
+<tr>
+<td><strong>Running windows</strong></td>
+<td>One task button per live window, with active and focused states that
+are visually unmistakable.</td>
+</tr>
+<tr>
+<td><strong>Spacer</strong></td>
+<td>Flexible space that keeps the right-hand group at the edge.</td>
+</tr>
+<tr>
+<td><strong>Tray / status</strong></td>
+<td>Status indicators, once a real tray implementation lands.</td>
+</tr>
+<tr>
+<td><strong>Clock / date</strong></td>
+<td>Time and date, with no layout jump as the value changes.</td>
+</tr>
+<tr>
+<td><strong>Show desktop</strong></td>
+<td>Optional; a future affordance.</td>
+</tr>
+</tbody>
+</table>
+<p>Pinned versus merely-running applications are meant to look different
+at a glance (see the task-button styles in the theme). With no
+compositor backend attached, the running-window area is genuinely empty
+— Glaze never shows a fabricated window list.</p>
+<hr />
+<h2 id="3-the-launcher">3. The launcher</h2>
+<p>The launcher is the classic start-menu information architecture in a
+modern surface: your applications, with inline search that filters as
+you type. It enumerates the <strong>real</strong> applications installed
+on the machine through the <code>glaze-service</code> registry (XDG
+<code>.desktop</code> entries); it never shows sample apps as if they
+were installed.</p>
+<h3 id="opening-and-closing">Opening and closing</h3>
+<ul>
+<li>Click (or activate) the <strong>Glaze button</strong> to open the
+launcher.</li>
+<li>The launcher opens from the button and animates out from it, rather
+than appearing instantly.</li>
+<li><strong>Click anywhere outside</strong> the launcher to dismiss it.
+Keyboard focus returns to where it was.</li>
+<li>Press <strong>Escape</strong> to dismiss it without launching
+anything.</li>
+</ul>
+<h3 id="searching">Searching</h3>
+<p>Search is instantaneous and deterministic. Results are ranked by a
+documented rule — exact name match first, then prefix, word-prefix,
+substring and subsequence matches, with smaller contributions from
+keywords, generic name, comment and the desktop-file id. Matched
+characters in the name are highlighted. An empty search box shows the
+application list (and recently used apps when that state is
+available).</p>
+<h3 id="keyboard-reference">Keyboard reference</h3>
+<p>These are the launcher keys the shell implements:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any printable character</td>
+<td>Append to the search query; results update immediately</td>
+</tr>
+<tr>
+<td><kbd>Backspace</kbd></td>
+<td>Delete the last character of the query</td>
+</tr>
+<tr>
+<td><kbd>↓</kbd> / <kbd>↑</kbd></td>
+<td>Move the selection down / up through the results</td>
+</tr>
+<tr>
+<td><kbd>Enter</kbd></td>
+<td>Launch the selected application</td>
+</tr>
+<tr>
+<td><kbd>Escape</kbd></td>
+<td>Close the launcher without launching</td>
+</tr>
+<tr>
+<td><kbd>Tab</kbd></td>
+<td>Move focus between the launcher's controls (query box, results)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="launching-behaviour">Launching behaviour</h3>
+<p>Pressing <kbd>Enter</kbd> asks <code>glaze-service</code> to launch
+the selected application by its desktop id. The service expands the
+entry's <code>Exec</code> field codes, builds an argv vector and spawns
+the process detached. <strong>It never passes <code>.desktop</code> data
+to a shell</strong>, so a malicious <code>Exec=</code> line cannot
+execute shell commands. Applications declaring
+<code>Terminal=true</code> are wrapped in an available terminal
+emulator.</p>
+<hr />
+<h2 id="4-themes-glaze-clay-and-glaze-classic">4. Themes: Glaze Clay and
+Glaze Classic</h2>
+<p>Glaze ships one shell and two deliberate themes. Both are real, fully
+specified token sets — dark is a designed palette, not an inversion of
+light.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>Glaze Clay</strong> (default)</th>
+<th><strong>Glaze Classic</strong> (heritage)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Character</td>
+<td>Soft, modern, rounded, claymorphic</td>
+<td>Tighter, squarer, 2000-era structure</td>
+</tr>
+<tr>
+<td>Panel height</td>
+<td>~52 logical px</td>
+<td>~36 logical px</td>
+</tr>
+<tr>
+<td>Control corner radius</td>
+<td>~10 px</td>
+<td>~3 px</td>
+</tr>
+<tr>
+<td>Menu / overlay radius</td>
+<td>~16 / ~20 px</td>
+<td>~4 / ~5 px</td>
+</tr>
+<tr>
+<td>Motion (micro / menu)</td>
+<td>130 ms / 190 ms</td>
+<td>60 ms / 90 ms</td>
+</tr>
+<tr>
+<td>Shadow</td>
+<td>Soft and diffused</td>
+<td>Minimal and crisp</td>
+</tr>
+</tbody>
+</table>
+<p>Both themes provide the same named colour roles (canvas, surface,
+raised and sunken surfaces, border, primary/secondary text, accent and
+accent text, focus, danger, success, warning, shadow, highlight) plus
+success and warning colours. The colour system is checked so that shell
+text and accent text meet <strong>WCAG 2.2 AA</strong> contrast in all
+four theme/scheme combinations.</p>
+<h3 id="light-and-dark">Light and dark</h3>
+<p>Each theme has a <strong>light</strong> and a <strong>dark</strong>
+scheme, selected independently of the theme family. Glaze also honours a
+<strong>reduced-motion</strong> setting: when enabled, UI transitions
+are emitted with <code>0ms</code> durations.</p>
+<p>Themes are chosen in configuration today (§6). A settings UI will
+follow.</p>
+<hr />
+<h2 id="5-clock-and-pinned-applications">5. Clock and pinned
+applications</h2>
+<ul>
+<li><strong>Clock.</strong> The panel clock shows the time, and the
+date, and can show seconds. It uses tabular figures so digits do not
+shift the layout, and it updates without causing a layout jump. The
+12-/24-hour format and the date are configurable, with an optional
+custom date format string.</li>
+<li><strong>Pinned applications.</strong> Applications can be pinned so
+they stay on the panel. Pinned entries are identified by their
+<strong>desktop-file id</strong> (for example
+<code>org.mozilla.firefox</code> or <code>glaze-settings</code>), which
+you can list with the registry or read from the application's
+<code>.desktop</code> file name. Pinned items remain visually distinct
+from running windows. Pinning is configured today by editing the
+<code>pinned</code> list in <code>~/.config/glaze/config.toml</code>;
+right-click pin/unpin is planned.</li>
+</ul>
+<hr />
+<h2 id="6-configuration">6. Configuration</h2>
+<p>Glaze stores user configuration as TOML at:</p>
+<pre class="text"><code>$XDG_CONFIG_HOME/glaze/config.toml      # default: ~/.config/glaze/config.toml</code></pre>
+<p>Every key has a safe default, so a partial or hand-edited file still
+loads. The file is <strong>versioned</strong> and older files are
+migrated forward automatically without discarding settings.</p>
+<p>The keys below match the implemented configuration schema
+(<code>glaze-common::config</code>). The settings application that would
+edit them is not built yet. Until it is, set values with the client
+(<code>glaze config set &lt;key&gt; &lt;value&gt;</code>, validated and
+written safely) or edit the file by hand; both are supported, and
+<code>glaze config get</code> prints the effective configuration.</p>
+<h3 id="appearance--appearance">Appearance —
+<code>[appearance]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Values</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>theme</code></td>
+<td><code>clay</code>, <code>classic</code></td>
+<td><code>clay</code></td>
+<td>Glaze Clay or Glaze Classic.</td>
+</tr>
+<tr>
+<td><code>scheme</code></td>
+<td><code>light</code>, <code>dark</code></td>
+<td><code>light</code></td>
+<td>Colour scheme.</td>
+</tr>
+<tr>
+<td><code>reduced_motion</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>false</code></td>
+<td>Emit zero-duration transitions.</td>
+</tr>
+<tr>
+<td><code>scale</code></td>
+<td>number</td>
+<td><code>1.0</code></td>
+<td>UI scale multiplier; <code>1.0</code> follows the system.</td>
+</tr>
+<tr>
+<td><code>font_scale</code></td>
+<td>number</td>
+<td><code>1.0</code></td>
+<td>Extra font scaling on top of the theme base size.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="panel--panel">Panel — <code>[panel]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Values</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>position</code></td>
+<td><code>top</code>, <code>bottom</code>, <code>left</code>,
+<code>right</code></td>
+<td><code>bottom</code></td>
+<td>Docked edge.</td>
+</tr>
+<tr>
+<td><code>height</code></td>
+<td>integer (logical px) or omitted</td>
+<td>theme default</td>
+<td>Override panel thickness.</td>
+</tr>
+<tr>
+<td><code>autohide</code></td>
+<td><code>never</code>, <code>smart</code>, <code>always</code></td>
+<td><code>never</code></td>
+<td>Auto-hide behaviour.</td>
+</tr>
+<tr>
+<td><code>show_labels</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>true</code></td>
+<td>Window titles next to task icons.</td>
+</tr>
+<tr>
+<td><code>clock_24h</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>true</code></td>
+<td>24-hour clock.</td>
+</tr>
+<tr>
+<td><code>show_seconds</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>false</code></td>
+<td>Show seconds in the clock.</td>
+</tr>
+<tr>
+<td><code>show_date</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>true</code></td>
+<td>Show the date.</td>
+</tr>
+<tr>
+<td><code>date_format</code></td>
+<td>string or omitted</td>
+<td>none</td>
+<td>Custom date format fallback.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="launcher--launcher">Launcher — <code>[launcher]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Values</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>search_limit</code></td>
+<td>integer</td>
+<td><code>8</code></td>
+<td>Maximum results shown.</td>
+</tr>
+<tr>
+<td><code>show_recent</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>true</code></td>
+<td>Show recently used apps on an empty query.</td>
+</tr>
+<tr>
+<td><code>pinned</code></td>
+<td>list of desktop ids</td>
+<td><code>[]</code></td>
+<td>Applications pinned to the panel / favourites.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="desktop--desktop">Desktop — <code>[desktop]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Values</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wallpaper</code></td>
+<td>path or omitted</td>
+<td>none</td>
+<td>Wallpaper image; omitted uses the theme canvas colour.</td>
+</tr>
+<tr>
+<td><code>show_icons</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>false</code></td>
+<td>Show desktop icons.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="session--session">Session — <code>[session]</code></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Values</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>compositor</code></td>
+<td><code>auto</code>, <code>sway</code>, <code>layer-shell</code>,
+<code>glaze</code>, <code>none</code></td>
+<td><code>auto</code></td>
+<td>Which compositor backend the shell binds to.</td>
+</tr>
+<tr>
+<td><code>restore_apps</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>false</code></td>
+<td>Restore applications on session start.</td>
+</tr>
+<tr>
+<td><code>debug</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td><code>false</code></td>
+<td>Verbose shell logging.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="example">Example</h3>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode toml"><code class="sourceCode toml"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># ~/.config/glaze/config.toml</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="dt">version</span> <span class="op">=</span> <span class="dv">2</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">[appearance]</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="dt">theme</span> <span class="op">=</span> <span class="st">&quot;clay&quot;</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="dt">scheme</span> <span class="op">=</span> <span class="st">&quot;dark&quot;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="dt">reduced_motion</span> <span class="op">=</span> <span class="cn">false</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="kw">[panel]</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="dt">position</span> <span class="op">=</span> <span class="st">&quot;bottom&quot;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="dt">clock_24h</span> <span class="op">=</span> <span class="cn">true</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="dt">show_date</span> <span class="op">=</span> <span class="cn">true</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">[launcher]</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="dt">pinned</span> <span class="op">=</span> <span class="op">[</span><span class="st">&quot;org.mozilla.firefox&quot;</span><span class="op">,</span> <span class="st">&quot;glaze-settings&quot;</span><span class="op">]</span></span></code></pre></div>
+<hr />
+<h2 id="7-running-glaze-from-the-command-line">7. Running Glaze from the
+command line</h2>
+<p>Two commands are usable today: the <code>glaze</code> client and the
+<code>glaze-session</code> developer tool. Their full interfaces are in
+<a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/man/glaze.1"><code>docs/man/glaze.1</code></a> and <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/docs/man/glaze-session.1"><code>docs/man/glaze-session.1</code></a>.</p>
+<h3 id="glaze--inspect-and-drive-the-service"><code>glaze</code> —
+inspect and drive the service</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> apps                              <span class="co"># list discovered applications</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> search firefox <span class="at">--limit</span> 5          <span class="co"># ranked search of the real registry</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> exec-line org.mozilla.firefox     <span class="co"># print the exact launch argv (JSON)</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> launch org.mozilla.firefox        <span class="co"># launch it (never via a shell)</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> status                            <span class="co"># version, registry size, paths</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> config get                        <span class="co"># print the whole config as TOML</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> config get panel.position         <span class="co"># print one value</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> config set appearance.scheme dark <span class="co"># persist a value</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze</span> ipc <span class="st">&#39;{&quot;kind&quot;:&quot;ping&quot;}&#39;</span>             <span class="co"># raw IPC request (Unix only)</span></span></code></pre></div>
+<p><code>glaze</code> exits <code>0</code> on success, <code>1</code>
+for a user error (bad input, unknown app or value, failed request) and
+<code>2</code> for an internal error (config I/O, IPC transport).</p>
+<h3
+id="glaze-session--developer-mode-session-launcher"><code>glaze-session</code>
+— developer-mode session launcher</h3>
+<p>On a Fedora/Wayland host:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Print the environment a Glaze session would export</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze-session</span> env <span class="at">--backend</span> auto</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Check that the components a session needs are present</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze-session</span> check <span class="at">--backend</span> sway</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="co"># Start the session, nested inside a window (host session untouched)</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze-session</span> run <span class="at">--backend</span> sway <span class="at">--nested</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Show the planned session id and environment as JSON</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="ex">glaze-session</span> status</span></code></pre></div>
+<p><code>glaze-session</code> accepts <code>env</code>,
+<code>check</code>, <code>run</code> and <code>status</code>, plus
+<code>--backend</code> (<code>auto</code>, <code>sway</code>,
+<code>glaze</code>, <code>none</code>) and <code>--nested</code>, and
+<code>-h</code>/<code>--help</code>.</p>
+<hr />
+<h2 id="8-honest-limitations">8. Honest limitations</h2>
+<p>Glaze will not pretend to do what it does not do yet:</p>
+<ul>
+<li><strong>No native compositor.</strong> <code>glaze-compositor</code>
+returns an explicit error instead of starting a fake session. Window
+management comes from an existing wlroots compositor in the first
+milestone.</li>
+<li><strong>No full session install.</strong> There is no RPM, no
+optional session entry and no installer. Glaze never modifies your login
+manager, other desktops or boot settings. Development testing is nested
+and non-destructive.</li>
+<li><strong>No fabricated state.</strong> The taskbar shows an empty
+list rather than a fake window list when no backend is attached; the
+launcher shows only real installed applications; no test result or
+screenshot in the repository is invented.</li>
+<li><strong>Architecture caveat.</strong> Runtime validation on Fedora
+<code>x86_64</code> and <code>aarch64</code> requires a real Fedora host
+or VM; nothing from the Windows authoring host is claimed as a Fedora
+test. See <a
+href="https://github.com/taocilinux/GlazeDE/blob/main/PROJECT_STATUS.md"><code>PROJECT_STATUS.md</code></a> for the
+exact, dated evidence.</li>
+</ul>
+<hr />
+<h2 id="9-where-to-go-next">9. Where to go next</h2>
+<ul>
+<li><a href="https://github.com/taocilinux/GlazeDE/blob/main/PROJECT_STATUS.md"><code>PROJECT_STATUS.md</code></a> —
+what is built, tested and blocked.</li>
+<li><a href="../architecture/"><code>docs/architecture.md</code></a> —
+how the components fit together.</li>
+<li><a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/adr"><code>docs/adr/</code></a> — architecture
+decisions.</li>
+<li><a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/contributing.md"><code>docs/contributing.md</code></a> —
+build, test and contribution rules.</li>
+<li><a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/man"><code>docs/man/</code></a> — manual pages.</li>
+</ul><p class="note">Source: <a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/user-guide.md">docs/user-guide.md</a>. Corrections go there.</p></article></div>
+</main>
+<footer>
+  <div class="foot-in">
+    <span>&copy; 2026 Glaze, part of <a href="https://taocilinux.org/">Taoci GNU/Linux</a>. MIT or Apache-2.0.</span>
+    <nav aria-label="Footer">
+      <a href="../../desktop/">Desktop</a>
+      <a href="../../mobile/">Mobile</a>
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

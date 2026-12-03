@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture: Glaze documentation</title>
+<meta name="description" content="Glaze documentation: architecture.">
+<link rel="canonical" href="https://glaze.mandrusia.tech/docs/architecture/">
+<link rel="icon" href="../../assets/glaze-mark.svg" type="image/svg+xml">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="../../"><img src="../../assets/glaze-mark.svg" alt="" width="26" height="26"><picture><source srcset="../../assets/glaze-wordmark-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../assets/glaze-wordmark.svg" alt="Glaze" height="20" style="height:20px"></picture></a>
+    <nav aria-label="Main">
+      <a href="../../">Overview</a>
+      <a href="../../desktop/">Desktop</a>
+      <a href="../../mobile/">Mobile</a>
+      <a href="../../docs/" aria-current="page">Docs</a>
+      <a href="https://taocilinux.org/">Taoci</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="docs"><nav class="docs-nav" aria-label="Documentation"><h2>Glaze documentation</h2><ul><li><a href="../user-guide/">User guide</a></li><li><a href="../settings/">Settings app</a></li><li><a href="../architecture/" aria-current="page">Architecture</a></li><li><a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/contributing.md">Contributing</a></li></ul></nav><article class="prose"><h1>Architecture</h1>
+<nav class="toc" aria-label="Contents"><strong>Contents</strong>
+<ul>
+<li><a href="#component-graph" id="toc-component-graph">Component
+graph</a></li>
+<li><a href="#crates" id="toc-crates">Crates</a></li>
+<li><a href="#data-flow-for-launching-an-app"
+id="toc-data-flow-for-launching-an-app">Data flow for launching an
+app</a></li>
+<li><a href="#theme-single-source" id="toc-theme-single-source">Theme
+single-source</a></li>
+<li><a href="#security" id="toc-security">Security</a></li>
+</ul>
+</nav>
+
+<p>Glaze is a native Fedora Wayland desktop environment. This page is
+the short, current map of the system. Decisions live in
+<code>docs/adr/</code>.</p>
+<h2 id="component-graph">Component graph</h2>
+<pre class="text"><code>                 +-----------------------------+
+                 |   glaze-session (supervisor) |  sets XDG_* env, starts &amp; watches
+                 +--------------+--------------+
+                                | starts
+             +------------------+-------------------+
+             |                                      |
+    +--------v---------+                 +-----------v-----------+
+    |  compositor      |                 |  glaze-shell (GTK4)    |
+    |  (Sway now,      |&lt;--- window/ --&gt; |  panel, launcher,      |
+    |   Smithay later) |     workspace   |  tray, clock, desktop  |
+    +------------------+     state       +-----------+-----------+
+                                                      | IPC (unix socket, JSON)
+                                          +-----------v-----------+
+                                          |   glaze-service        |
+                                          | registry, search,     |
+                                          | launch, notifications |
+                                          +-----------+-----------+
+                                                      |
+                                          +-----------v-----------+
+                                          |   glaze-common         |
+                                          | tokens, config, model |
+                                          +-----------------------+</code></pre>
+<h2 id="crates">Crates</h2>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Portability</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>glaze-common</code></td>
+<td>portable</td>
+<td>theme tokens + CSS, configuration, models, IPC types, XDG paths</td>
+</tr>
+<tr>
+<td><code>glaze-service</code></td>
+<td>core portable, IPC/backends Linux</td>
+<td><code>.desktop</code> registry, search ranking, safe launch, control
+socket</td>
+</tr>
+<tr>
+<td><code>glaze-session</code></td>
+<td>portable core</td>
+<td>session environment, component supervisor</td>
+</tr>
+<tr>
+<td><code>glaze-compositor</code></td>
+<td>Linux</td>
+<td>native Smithay compositor (staged; see ADR-0002)</td>
+</tr>
+<tr>
+<td><code>apps/glaze-shell</code></td>
+<td>Linux/GTK4</td>
+<td>panel, start button, launcher, taskbar, tray, clock, desktop</td>
+</tr>
+<tr>
+<td><code>apps/glaze-settings</code></td>
+<td>Linux/GTK4</td>
+<td>appearance / panel / wallpaper settings</td>
+</tr>
+</tbody>
+</table>
+<h2 id="data-flow-for-launching-an-app">Data flow for launching an
+app</h2>
+<ol type="1">
+<li>User types in the launcher (shell).</li>
+<li>Shell asks <code>glaze-service</code> (<code>SearchApps</code>) over
+the control socket.</li>
+<li><code>glaze-service::search</code> ranks <strong>real registry
+entries</strong>; no synthetic results.</li>
+<li>On Enter the shell sends <code>LaunchApp { id }</code>.</li>
+<li><code>glaze-service</code> looks the id up, builds argv via
+<code>glaze-service::desktop</code> (field codes expanded,
+<strong>never</strong> a shell), and spawns it detached.</li>
+<li>Window state returns via the compositor backend and updates the
+taskbar.</li>
+</ol>
+<h2 id="theme-single-source">Theme single-source</h2>
+<p><code>glaze-common::theme::ThemeTokens</code> is the only place
+colour and metric values exist. <code>to_gtk_css()</code> emits
+<code>@define-color glaze_*</code> roles plus component rules for the
+panel, launcher, menu, task buttons, tray and desktop. The shell and the
+settings app load that string into a <code>GtkCssProvider</code>. Tests
+assert every role is defined, no raw hex leaks into component CSS, and
+shell text meets WCAG AA.</p>
+<h2 id="security">Security</h2>
+<ul>
+<li><code>.desktop</code> data is parsed and tokenised in
+<code>glaze-service</code>; it is never passed to <code>sh -c</code>.
+There is a test that asserts <code>evil ; rm -rf /</code> becomes inert
+argv.</li>
+<li>The control socket lives in
+<code>$XDG_RUNTIME_DIR/glaze/control.sock</code>, mode
+<code>0600</code>.</li>
+<li>The install/session path never edits a login manager or the
+bootloader; the nested developer mode runs inside a window.</li>
+</ul><p class="note">Source: <a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/architecture.md">docs/architecture.md</a>. Corrections go there.</p></article></div>
+</main>
+<footer>
+  <div class="foot-in">
+    <span>&copy; 2026 Glaze, part of <a href="https://taocilinux.org/">Taoci GNU/Linux</a>. MIT or Apache-2.0.</span>
+    <nav aria-label="Footer">
+      <a href="../../desktop/">Desktop</a>
+      <a href="../../mobile/">Mobile</a>
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
