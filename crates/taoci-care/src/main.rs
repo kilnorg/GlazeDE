@@ -1,7 +1,7 @@
 //! taoci-care: `check` (report), `fix` (dry-run unless `--fix`), `status` (one line per check).
 use clap::{Parser, Subcommand};
-use taoci_care::*;
 use std::process::{Command, ExitCode};
+use taoci_care::*;
 
 #[derive(Parser)]
 #[command(
