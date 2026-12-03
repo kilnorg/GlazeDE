@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings app: Glaze documentation</title>
+<meta name="description" content="Glaze documentation: settings app.">
+<link rel="canonical" href="https://glaze.mandrusia.tech/docs/settings/">
+<link rel="icon" href="../../assets/glaze-mark.svg" type="image/svg+xml">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="../../"><img src="../../assets/glaze-mark.svg" alt="" width="26" height="26"><picture><source srcset="../../assets/glaze-wordmark-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../assets/glaze-wordmark.svg" alt="Glaze" height="20" style="height:20px"></picture></a>
+    <nav aria-label="Main">
+      <a href="../../">Overview</a>
+      <a href="../../desktop/">Desktop</a>
+      <a href="../../mobile/">Mobile</a>
+      <a href="../../docs/" aria-current="page">Docs</a>
+      <a href="https://taocilinux.org/">Taoci</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="docs"><nav class="docs-nav" aria-label="Documentation"><h2>Glaze documentation</h2><ul><li><a href="../user-guide/">User guide</a></li><li><a href="../settings/" aria-current="page">Settings app</a></li><li><a href="../architecture/">Architecture</a></li><li><a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/contributing.md">Contributing</a></li></ul></nav><article class="prose"><h1>Settings app</h1>
+<nav class="toc" aria-label="Contents"><strong>Contents</strong>
+<ul>
+<li><a href="#run" id="toc-run">Run</a></li>
+<li><a href="#pages" id="toc-pages">Pages</a></li>
+<li><a href="#edit-a-theme" id="toc-edit-a-theme">Edit a theme</a></li>
+<li><a href="#window-controls-sway" id="toc-window-controls-sway">Window
+controls (Sway)</a></li>
+<li><a href="#keyboard-layout" id="toc-keyboard-layout">Keyboard
+layout</a></li>
+<li><a href="#dark-mode-for-other-apps"
+id="toc-dark-mode-for-other-apps">Dark mode for other apps</a></li>
+<li><a href="#saving-and-safety" id="toc-saving-and-safety">Saving and
+safety</a></li>
+<li><a
+href="#command-line-same-validation-backup-and-atomic-write-as-the-window"
+id="toc-command-line-same-validation-backup-and-atomic-write-as-the-window">Command
+line (same validation, backup and atomic write as the window)</a></li>
+<li><a href="#build-test-verify" id="toc-build-test-verify">Build, test,
+verify</a></li>
+</ul>
+</nav>
+
+<p>The settings application for Glaze on Taoci GNU/Linux. It is native
+GTK4 with no libadwaita. Its structure follows the Windows 2000 Control
+Panel: categories in a sidebar and one page per area. It uses the flat
+cut-paper look: paper cards, 1 px warm hairlines, small radii,
+terracotta accent, serif headings and Inter for the interface. The CSS
+comes from the same <code>glaze-design</code> tokens as the shell, so
+the window is its own live preview.</p>
+<h2 id="run">Run</h2>
+<table>
+<thead>
+<tr>
+<th>How</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Launcher, then <strong>Glaze Settings</strong></td>
+<td><code>~/.local/share/applications/glaze-settings.desktop</code> runs
+<code>~/.local/bin/glaze-settings</code></td>
+</tr>
+<tr>
+<td><code>glaze-settings [--page PAGE] [--search TEXT] [--focus SETTING-ID]</code></td>
+<td>Opens the window. If it is already open, it is raised and focused
+(single instance, <code>org.glaze.Settings</code>)</td>
+</tr>
+<tr>
+<td><code>glaze-settings --help</code></td>
+<td>Lists every option and command</td>
+</tr>
+</tbody>
+</table>
+<p>The window uses GTK's cairo renderer unless <code>GSK_RENDERER</code>
+is set, because it maps faster on software rendering. When startup fails
+(for example, no Wayland display), the app prints
+<code>glaze-settings: cannot start the window: ...</code> and exits with
+status 1.</p>
+<h2 id="pages">Pages</h2>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Page</th>
+<th>Controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Personalise</td>
+<td>Appearance</td>
+<td>Theme gallery (Terracotta, Grey, Orange, Green, Blue and imported
+themes), colour scheme, theme colours, text size and reduced effects.
+Advanced holds exact accent colour, shape, paper texture, icons, fonts,
+interface scale and OLED black.</td>
+</tr>
+<tr>
+<td></td>
+<td>Wallpaper</td>
+<td>Bundled wallpapers with light and dark previews, custom images,
+solid colour, dimming and desktop icons.</td>
+</tr>
+<tr>
+<td></td>
+<td>Animation</td>
+<td>Preview, style, speed, window movement and reduced motion.
+Frame-time logging is under Advanced.</td>
+</tr>
+<tr>
+<td>Desktop</td>
+<td>Taskbar</td>
+<td>Edge, density, auto-hide, window buttons and clock. Advanced holds
+thickness, section order, tray contents, date format, layout switch and
+per-display overrides.</td>
+</tr>
+<tr>
+<td></td>
+<td>Launcher</td>
+<td>Apps and tiles, Classic menu or Compact grid, and pinned apps.
+Advanced holds layout-specific options and the search result limit.</td>
+</tr>
+<tr>
+<td></td>
+<td>Windows</td>
+<td>Stacking or tiling. Advanced holds workspace layouts and a reference
+for Glaze keyboard shortcuts. In a Sway session, this page shows Sway's
+window controls.</td>
+</tr>
+<tr>
+<td>System</td>
+<td>Displays</td>
+<td>Per output: resolution, scale, rotation and position through Sway
+IPC (<code>swaymsg output</code>), or <code>wlr-randr</code> as a
+fallback. Apply, then keep or revert within 15 s</td>
+</tr>
+<tr>
+<td></td>
+<td>Keyboard</td>
+<td>Search and select a layout, then try it in the typing field. Glaze
+starts with the system layout and applies changes to running apps.</td>
+</tr>
+<tr>
+<td></td>
+<td>Sound</td>
+<td>Volume and mute through <code>wpctl</code> (or <code>pactl</code> as
+a fallback). Without a sound server it shows a "No sound server found"
+state</td>
+</tr>
+<tr>
+<td></td>
+<td>Network</td>
+<td>Wi-Fi power, scan, join, disconnect and forget. NetworkManager saves
+new connections for the current user. Wired connections show
+addresses.</td>
+</tr>
+<tr>
+<td></td>
+<td>Bluetooth</td>
+<td>Power, scan, pair, connect, disconnect and forget through BlueZ.
+Settings prompts for a PIN or passkey when the device requires one.</td>
+</tr>
+<tr>
+<td></td>
+<td>Power</td>
+<td>Batteries from <code>/sys/class/power_supply</code> (or a "No
+battery" state)</td>
+</tr>
+<tr>
+<td></td>
+<td>Default apps</td>
+<td>Browser, file manager, text editor, image viewer, document viewer
+and mail, written to <code>~/.config/mimeapps.list</code> (XDG). Without
+an explicit default, the app GIO would pick is shown as "(system
+choice)"</td>
+</tr>
+<tr>
+<td></td>
+<td>About</td>
+<td>Distribution logo and computer details. Advanced holds version
+information, licences, diagnostics, configuration files, reset and
+branding.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <strong>Undo</strong> (Ctrl+Z) or <strong>Reset section…</strong>
+in the header. Search (Ctrl+F) matches titles, groups and keywords.
+Enter opens the first result and expands its Advanced section when
+needed.</p>
+<p>Rows marked <strong>saved only</strong> store a value for future use.
+See <a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/settings-needs.md">Settings gaps</a>.</p>
+<h2 id="edit-a-theme">Edit a theme</h2>
+<p>In Appearance, choose a theme and use <strong>Theme colours</strong>
+to change the accent, background or taskbar. Changes apply as you make
+them. Background and taskbar colours are saved for the current light or
+dark scheme. The desktop preview transitions as colours change and
+respects reduced motion. A reset button restores the selected theme’s
+colour for that control. The pickers keep the current colour when a new
+background or taskbar colour would make text hard to read. OLED black
+takes priority over a theme’s dark background and taskbar colours.</p>
+<p><strong>Save as theme…</strong> adds the current look to the gallery
+under a name you choose. Use <strong>Export file…</strong> in the same
+dialog to share it as a TOML file. Choosing a different theme restores
+that theme’s colours. Undo brings your edits back.</p>
+<h2 id="window-controls-sway">Window controls (Sway)</h2>
+<p>Sway ignores GTK's minimise and maximise requests for floating
+windows, so Settings has its own buttons:</p>
+<ul>
+<li><strong>Minimise</strong> moves the window to the scratchpad. The
+taskbar shows it as minimised and a click restores it. Launching
+Settings again also restores it.</li>
+<li><strong>Maximise</strong> fills the workspace's usable area (the
+taskbar is excluded) and <strong>Restore</strong> puts back the previous
+geometry. Double-clicking the title bar toggles it.</li>
+<li><strong>Close</strong> quits.</li>
+</ul>
+<p>On other compositors the buttons send the normal GTK requests.</p>
+<h2 id="keyboard-layout">Keyboard layout</h2>
+<p><strong>System layout</strong> follows the installer or the
+distribution's keyboard configuration. A selection in Settings overrides
+the system layout for this account. Session overrides set through
+<code>XKB_DEFAULT_LAYOUT</code> or <code>XKB_DEFAULT_VARIANT</code> take
+precedence. Glaze keeps the system keyboard model and options, such as
+the Compose key, when you choose another layout.</p>
+<p>Glaze updates the seat when the system file or the Settings selection
+changes. If the chosen layout is unavailable, it uses the system layout
+and falls back to English (US) if needed. On a non-Latin layout, Glaze
+can use Latin letters from another configured group or the US key
+positions for its shortcuts. Ordinary typing keeps the selected layout.
+Sway manages its own layout.</p>
+<h2 id="dark-mode-for-other-apps">Dark mode for other apps</h2>
+<p>Appearance &gt; Colour scheme (Light, Dark, Automatic) writes
+<code>config.toml</code>, so Glaze itself switches live. Settings then
+runs <code>glaze-colour-scheme light|dark</code>
+(<code>packaging/taocilinux/bin/</code>) whenever the effective scheme
+changes, including on undo, reset, external edits and the 07:00/19:00
+switch while Settings is open. Results checked in the VM
+(<code>docs/screens/settings/colour-scheme/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>App</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GTK 4 / libadwaita (Calculator)</td>
+<td>Switches live</td>
+</tr>
+<tr>
+<td>Glaze shell, wallpaper, Sway frames</td>
+<td>Switch live</td>
+</tr>
+<tr>
+<td>GTK 3 (Thunar), already open</td>
+<td>Keeps the old scheme until it is restarted</td>
+</tr>
+<tr>
+<td>Qt (VLC)</td>
+<td>Follows <code>~/.config/glaze/colour-scheme</code> from the next
+login (<code>/etc/profile.d/taoci-theme.sh</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>About &gt; This computer shows the "Other apps" and "Qt apps"
+status.</p>
+<h2 id="saving-and-safety">Saving and safety</h2>
+<ul>
+<li>Every change is saved immediately to
+<code>~/.config/glaze/config.toml</code> with <code>toml_edit</code>,
+which keeps comments, key order and unknown keys. Writes are atomic
+(temp file plus rename). Keys that are not in the schema yet go to
+<code>~/.config/glaze/settings.toml</code>.</li>
+<li><strong>Live apply:</strong> glaze-shell watches
+<code>~/.config/glaze/</code> and reloads CSS, taskbars and the
+wallpaper. Settings sends no extra signal. Settings also watches the
+directory and follows changes made elsewhere (shell pin edits,
+<code>--set</code>, a text editor).</li>
+<li>Values are validated before they are written: an invalid value shows
+an inline error on the row and the file is not touched. A broken
+<code>config.toml</code> puts the app in read-only mode with a banner
+that offers a reset (the broken file is backed up first).</li>
+<li>Undo restores the previous file text. A backup of both files is made
+once per session and before every destructive action (reset section,
+reset all, import), in
+<code>~/.local/state/glaze/settings-backups/</code> (newest 10 kept).
+Destructive actions ask for confirmation first.</li>
+<li>The app never needs root.</li>
+</ul>
+<h2
+id="command-line-same-validation-backup-and-atomic-write-as-the-window">Command
+line (same validation, backup and atomic write as the window)</h2>
+<pre><code>glaze-settings --get desktop.wallpaper_set
+glaze-settings --set desktop.wallpaper_set taoci      # VALUE is TOML or a bare string
+glaze-settings --set appearance.scheme dark
+glaze-settings --unset appearance.accent
+glaze-settings --set motion.intensity low
+glaze-settings --check                               # validate config.toml
+glaze-settings --export-theme my.toml --name &quot;Mine&quot;
+glaze-settings --import-theme my.toml
+glaze-settings --reset-section taskbar --yes
+glaze-settings --find clock | --list</code></pre>
+<h2 id="build-test-verify">Build, test, verify</h2>
+<pre><code>cd apps/glaze-settings
+cargo test                    # portable core, any host (no GTK needed)
+cargo fmt --check
+cargo build --release         # Linux only (GTK 4.14+); in the VM: ~/glaze-settings
+cargo clippy --release --all-targets -- -D warnings      # in the VM
+scripts/vm-smoke.sh [BIN]     # headless Sway: window must map and stay alive
+scripts/vm-shots.sh OUT light dark classic               # every page, per variant
+KEEP=1 scripts/vm-smoke.sh; scripts/vm-input.sh click X Y type TEXT shot F cfg</code></pre>
+<p><code>vm-input.sh</code> needs <code>tools/vptr</code>
+(<code>cd tools/vptr &amp;&amp; cargo build --release</code>): a
+headless Sway has no input devices, so pointer input comes from a
+wlr-virtual-pointer helper. Keys go through <code>wtype</code>.</p>
+<p>Screenshots: <code>docs/screens/settings/</code>.</p><p class="note">Source: <a href="https://github.com/taocilinux/GlazeDE/blob/main/docs/settings.md">docs/settings.md</a>. Corrections go there.</p></article></div>
+</main>
+<footer>
+  <div class="foot-in">
+    <span>&copy; 2026 Glaze, part of <a href="https://taocilinux.org/">Taoci GNU/Linux</a>. MIT or Apache-2.0.</span>
+    <nav aria-label="Footer">
+      <a href="../../desktop/">Desktop</a>
+      <a href="../../mobile/">Mobile</a>
+      <a href="../../docs/">Docs</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

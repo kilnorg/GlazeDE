@@ -3,86 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Glaze Mobile — Linux Phone Shell</title>
-<meta name="description" content="Glaze Mobile is an early Linux phone shell with a tile Start screen, small Rust background services, and desktop handover.">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Glaze Mobile — Linux Phone Shell">
-<meta property="og:description" content="An early Linux phone shell with Windows Phone-inspired tiles and Glaze Clay colours.">
-<meta property="og:url" content="https://glaze.mandrusia.tech/mobile/">
+<title>Glaze Mobile</title>
+<meta name="description" content="Glaze Mobile is an early Linux phone shell with a tile Start screen and desktop handover.">
 <link rel="canonical" href="https://glaze.mandrusia.tech/mobile/">
 <link rel="icon" href="../assets/glaze-mark.svg" type="image/svg+xml">
-<meta name="theme-color" content="#171614">
-<link rel="stylesheet" href="../styles.css">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="../site.css">
 </head>
 <body>
-<header>
-  <div class="wrap topbar">
-    <a class="brand" href="../" aria-label="Glaze home">
-      <img class="brand-mark" src="../assets/glaze-mark.svg" alt="" width="26" height="26">
-      <img class="brand-wordmark" src="../assets/glaze-wordmark-on-dark.svg" alt="Glaze">
-    </a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="../"><img src="../assets/glaze-mark.svg" alt="" width="26" height="26"><picture><source srcset="../assets/glaze-wordmark-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../assets/glaze-wordmark.svg" alt="Glaze" height="20" style="height:20px"></picture></a>
     <nav aria-label="Main">
       <a href="../">Overview</a>
       <a href="../desktop/">Desktop</a>
-      <a href="./" aria-current="page">Mobile</a>
-      <a href="https://kiln.mandrusia.tech/Linux/">Kiln Linux</a>
-      <a href="https://github.com/kilnorg/Glaze-mobile">GitHub</a>
+      <a href="../mobile/" aria-current="page">Mobile</a>
+      <a href="../docs/">Docs</a>
+      <a href="https://taocilinux.org/">Taoci</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
     </nav>
   </div>
 </header>
-
 <main>
-  <section class="hero">
-    <div class="wrap">
-      <h1>Glaze Mobile</h1>
-      <p class="lead">An early Linux phone shell with a tile-based Start screen, small background services, and automatic handover to GlazeDE when docked.</p>
-      <div class="actions">
-        <a class="btn" href="https://github.com/kilnorg/Glaze-mobile">View mobile source</a>
-        <a class="btn secondary" href="../desktop/">Open GlazeDE</a>
-      </div>
-      <div class="meta-row">
-        <div>Status<strong>Early prototype</strong></div>
-        <div>Shell<strong>Qt 6 / QML</strong></div>
-        <div>Services<strong>Rust</strong></div>
-        <div>License<strong>MIT</strong></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="band">
-    <div class="wrap band-grid">
-      <h2>Planned features</h2>
-      <ul class="list">
-        <li><strong>Tile Start screen</strong><span>Windows Phone-inspired tiles, lock screen, app switcher, and notification shade.</span></li>
-        <li><strong>Small background services</strong><span>Separate Rust services for lock screen, notifications, wallpapers, power, and settings.</span></li>
-        <li><strong>Desktop handover</strong><span>Plug the phone into an external monitor and KilnDesktop launches the full GlazeDE desktop.</span></li>
-        <li><strong>Optional local assistant</strong><span>NoxalAi runs locally on the phone, only when battery and temperature allow.</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="band">
-    <div class="wrap band-grid">
-      <h2>Where it stands</h2>
-      <div>
-        <p>Glaze Mobile is an early work in progress aimed at Debian, Fedora, and postmarketOS on ARM64 phones. Nothing is released yet: the Rust services compile and pass unit tests today, while the shell, mobile compositor, and phone images are still being built.</p>
-        <pre>git clone https://github.com/kilnorg/Glaze-mobile.git
+<div class="prose">
+<h1>Glaze Mobile</h1>
+<p class="lead">An early Linux phone shell with a tile Start screen. Docked to a monitor, the phone switches to GlazeDE.</p>
+<dl class="facts">
+  <div><dt>Status</dt><dd>Prototype</dd></div>
+  <div><dt>Shell</dt><dd>Qt 6, QML</dd></div>
+  <div><dt>Services</dt><dd>Rust</dd></div>
+  <div><dt>Licence</dt><dd>MIT</dd></div>
+</dl>
+<p class="actions"><a class="btn main" href="https://github.com/taocilinux/Glaze-mobile">Source</a> <a class="btn" href="../desktop/">GlazeDE</a></p>
+<h2>Planned features</h2>
+<dl class="defs">
+  <dt>Start screen</dt><dd>Live tiles, a lock screen, an app switcher and a notification shade.</dd>
+  <dt>Services</dt><dd>Small separate Rust services for the lock screen, notifications, wallpapers, power and settings.</dd>
+  <dt>Desktop handover</dt><dd>Plug the phone into an external monitor and it starts a full GlazeDE session.</dd>
+  <dt>Local assistant</dt><dd>Optional. It runs on the phone only when battery and temperature allow.</dd>
+</dl>
+<h2>Status</h2>
+<p>Nothing is released. The Rust services build and pass their unit tests. The shell, the mobile compositor and phone images are still in progress. Targets are Debian, Fedora and postmarketOS on ARM64 phones.</p>
+<pre>git clone https://github.com/taocilinux/Glaze-mobile.git
 cd Glaze-mobile
 cargo test --workspace</pre>
-      </div>
-    </div>
-  </section>
+</div>
 </main>
-
 <footer>
-  <div class="wrap foot">
-    <span>&copy; 2026 Glaze &middot; MIT License.</span>
-    <div class="foot-links">
-      <a href="../">Overview</a>
+  <div class="foot-in">
+    <span>&copy; 2026 Glaze, part of <a href="https://taocilinux.org/">Taoci GNU/Linux</a>. MIT or Apache-2.0.</span>
+    <nav aria-label="Footer">
       <a href="../desktop/">Desktop</a>
-      <a href="https://flow.mandrusia.tech/">FlowDE</a>
-      <a href="https://github.com/kilnorg/Glaze-mobile">GitHub</a>
-    </div>
+      <a href="../mobile/">Mobile</a>
+      <a href="../docs/">Docs</a>
+      <a href="https://github.com/taocilinux/GlazeDE">GitHub</a>
+    </nav>
   </div>
 </footer>
 </body>
