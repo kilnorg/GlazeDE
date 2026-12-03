@@ -102,7 +102,7 @@ fn cmd_check(args: &[String]) -> ExitCode {
 /// Seconds to wait for glaze-compositor's Wayland socket before falling back
 /// to Sway (`GLAZE_COMPOSITOR_TIMEOUT`, default 20).
 /// PolicyKit authentication agents Glaze can start, most preferred first.
-/// Distributions ship different ones (Kiln: MATE, Kedi: LXQt).
+/// Distributions ship different ones (Taoci: MATE, Kedi: LXQt).
 const POLKIT_AGENTS: &[&str] = &[
     "/usr/libexec/polkit-mate-authentication-agent-1",
     "/usr/lib/mate-polkit/polkit-mate-authentication-agent-1",
@@ -279,7 +279,10 @@ fn cmd_run(args: &[String]) -> ExitCode {
     if let (false, Some(agent)) = (nested, agent) {
         // Start after the display and before the shell so the Store and
         // installer can request administrator access through PolicyKit.
-        let before_shell = components.iter().position(|c| c.name == "glaze-shell").unwrap();
+        let before_shell = components
+            .iter()
+            .position(|c| c.name == "glaze-shell")
+            .unwrap();
         components.insert(
             before_shell,
             glaze_session::Component::new("polkit-agent", agent).no_respawn(),

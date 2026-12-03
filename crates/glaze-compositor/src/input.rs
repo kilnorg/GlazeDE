@@ -1285,7 +1285,10 @@ fn probe(state: &State, pos: Point<f64, Logical>) -> serde_json::Value {
                 return format!("window:{}", e.id.as_deref().unwrap_or("?"));
             }
         }
-        format!("surface:{}", smithay::reexports::wayland_server::Resource::id(&root))
+        format!(
+            "surface:{}",
+            smithay::reexports::wayland_server::Resource::id(&root)
+        )
     };
     let under = match under(state, pos) {
         Some(Under::Surface(s, _)) => describe(&s),
