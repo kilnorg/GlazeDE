@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Glaze Mobile</title>
-<meta name="description" content="Glaze Mobile is an early Linux phone shell with a tile Start screen and desktop handover.">
+<title>Raku: Glaze</title>
+<meta name="description" content="Raku, the phone and tablet shell for Taoci GNU/Linux.">
 <link rel="canonical" href="https://glaze.mandrusia.tech/mobile/">
 <link rel="icon" href="../assets/glaze-mark.svg" type="image/svg+xml">
 <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
@@ -27,27 +27,21 @@
 </header>
 <main>
 <div class="prose">
-<h1>Glaze Mobile</h1>
-<p class="lead">An early Linux phone shell with a tile Start screen. Docked to a monitor, the phone switches to GlazeDE.</p>
+<h1>Raku</h1>
+<p class="lead">The phone and tablet shell for Taoci GNU/Linux. It replaced Glaze Mobile, which is archived.</p>
 <dl class="facts">
-  <div><dt>Status</dt><dd>Prototype</dd></div>
-  <div><dt>Shell</dt><dd>Qt 6, QML</dd></div>
-  <div><dt>Services</dt><dd>Rust</dd></div>
-  <div><dt>Licence</dt><dd>MIT</dd></div>
+  <div><dt>Status</dt><dd>Early development</dd></div>
+  <div><dt>Language</dt><dd>Rust</dd></div>
+  <div><dt>Shell UI</dt><dd>GTK4 (planned)</dd></div>
 </dl>
-<p class="actions"><a class="btn main" href="https://github.com/taocilinux/Glaze-mobile">Source</a> <a class="btn" href="../desktop/">GlazeDE</a></p>
-<h2>Planned features</h2>
-<dl class="defs">
-  <dt>Start screen</dt><dd>Live tiles, a lock screen, an app switcher and a notification shade.</dd>
-  <dt>Services</dt><dd>Small separate Rust services for the lock screen, notifications, wallpapers, power and settings.</dd>
-  <dt>Desktop handover</dt><dd>Plug the phone into an external monitor and it starts a full GlazeDE session.</dd>
-  <dt>Local assistant</dt><dd>Optional. It runs on the phone only when battery and temperature allow.</dd>
-</dl>
+<p class="actions"><a class="btn main" href="https://github.com/taocilinux/raku">Source</a> <a class="btn" href="../desktop/">GlazeDE</a></p>
 <h2>Status</h2>
-<p>Nothing is released. The Rust services build and pass their unit tests. The shell, the mobile compositor and phone images are still in progress. Targets are Debian, Fedora and postmarketOS on ARM64 phones.</p>
-<pre>git clone https://github.com/taocilinux/Glaze-mobile.git
-cd Glaze-mobile
+<p>Nothing is released. The first milestone is done: <code>raku-core</code>, a core library with no UI code. It has the home screen layout with pages, folders and widgets, the app library, edit mode, spring animations, and colours picked from the wallpaper with a contrast check. All of it has unit tests.</p>
+<p>Next is the shell itself, built for everyday use first and polished after. Animations that follow your finger will run in the compositor, so a slow frame in GTK does not stall a gesture.</p>
+<pre>git clone https://github.com/taocilinux/raku.git
+cd raku
 cargo test --workspace</pre>
+<p>Glaze Mobile, the earlier Qt prototype, is archived at <a href="https://github.com/taocilinux/Glaze-mobile">taocilinux/Glaze-mobile</a>.</p>
 </div>
 </main>
 <footer>
